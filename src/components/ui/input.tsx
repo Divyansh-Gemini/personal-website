@@ -33,7 +33,7 @@ export function Input({
                 >
                     {label}
                     {required && (
-                        <span aria-hidden="true" className="ml-0.5 text-ink-muted">
+                        <span aria-hidden="true" className="ml-0.5 text-status-error-solid">
               *
             </span>
                     )}

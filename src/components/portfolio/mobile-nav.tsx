@@ -1,8 +1,8 @@
 "use client";
 
 import {useEffect, useState} from "react";
-import Link from "next/link";
 import {ListIcon, XIcon} from "@phosphor-icons/react";
+import {SectionLink} from "@/components/portfolio/section-link";
 import {cn} from "@/lib/cn";
 
 export interface NavItem {
@@ -65,14 +65,14 @@ export function MobileNav({items}: MobileNavProps) {
                     className="mx-auto flex max-w-[var(--container-max)] flex-col gap-1 px-5 py-4 sm:px-8"
                 >
                     {items.map((item) => (
-                        <Link
+                        <SectionLink
                             key={item.key}
                             href={item.href}
                             onClick={() => setIsOpen(false)}
                             className="rounded-[var(--radius-md)] px-3 py-2.5 text-sm font-medium text-ink-secondary transition-colors hover:bg-surface-subtle hover:text-ink-primary"
                         >
                             {item.label}
-                        </Link>
+                        </SectionLink>
                     ))}
                 </nav>
             </div>

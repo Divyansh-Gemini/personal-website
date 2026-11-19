@@ -50,6 +50,7 @@
     --status-error-bg: #fef2f2;
     --status-error-border: #fca5a5;
     --status-error-ink: #991b1b;
+    --status-error-solid: #dc2626;
 
     --status-warning-bg: #fffbeb;
     --status-warning-border: #fcd34d;
@@ -121,6 +122,7 @@
     --status-error-bg: #350a0a;
     --status-error-border: #991b1b;
     --status-error-ink: #fca5a5;
+    --status-error-solid: #ef4444;
 
     --status-warning-bg: #331f04;
     --status-warning-border: #92400e;
@@ -179,6 +181,7 @@
     --color-status-error-bg: var(--status-error-bg);
     --color-status-error-border: var(--status-error-border);
     --color-status-error-ink: var(--status-error-ink);
+    --color-status-error-solid: var(--status-error-solid);
 
     --color-status-warning-bg: var(--status-warning-bg);
     --color-status-warning-border: var(--status-warning-border);

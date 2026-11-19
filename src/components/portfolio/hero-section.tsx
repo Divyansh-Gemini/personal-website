@@ -1,6 +1,6 @@
 import Image from "next/image";
-import Link from "next/link";
 import {ArrowCircleDownIcon, ArrowUpRightIcon} from "@phosphor-icons/react/ssr";
+import {SectionLink} from "@/components/portfolio/section-link";
 import {Container} from "@/components/ui/container";
 import {
     ExternalLinkButton,
@@ -19,19 +19,18 @@ function isExternalUrl(url: string): boolean {
 }
 
 export function HeroSection({hero, nextSectionId}: HeroSectionProps) {
-    const headline = `${hero.greeting} ${hero.name}.`;
-
     return (
         <section
             id="hero"
             aria-label="Introduction"
-            className="pt-12 pb-10 sm:pt-20 sm:pb-16"
+            className="flex min-h-[calc(100svh-var(--header-height))] flex-col py-12 sm:py-16"
         >
-            <Container>
-                <div className="grid grid-cols-1 items-center gap-10 md:grid-cols-[minmax(0,1fr)_auto] md:gap-14">
+            <Container className="flex flex-1 flex-col">
+                <div
+                    className="my-auto grid grid-cols-1 items-center gap-10 py-6 md:grid-cols-[minmax(0,1fr)_auto] md:gap-14">
                     <div className="order-2 md:order-1">
                         <h1 className="text-2xl font-bold tracking-tight text-ink-primary sm:text-3xl lg:text-[2.125rem] lg:leading-[1.2]">
-                            {headline}
+                            {hero.headline}
                         </h1>
 
                         <p className="mt-2 text-base font-medium text-ink-secondary sm:text-lg">
@@ -92,7 +91,7 @@ export function HeroSection({hero, nextSectionId}: HeroSectionProps) {
                             ) : (
                                 <div
                                     className="flex h-full w-full items-center justify-center bg-dot-grid text-3xl font-bold text-ink-muted">
-                                    {getInitials(hero.name)}
+                                    {getInitials(hero.headline)}
                                 </div>
                             )}
                         </div>
@@ -100,9 +99,9 @@ export function HeroSection({hero, nextSectionId}: HeroSectionProps) {
                 </div>
 
                 {nextSectionId && (
-                    <div className="mt-14 flex justify-center sm:mt-20">
-                        <Link
-                            href={`#${nextSectionId}`}
+                    <div className="mt-8 flex justify-center pt-4">
+                        <SectionLink
+                            href={`/#${nextSectionId}`}
                             className="group inline-flex items-center gap-1.5 text-xs font-medium text-ink-muted transition-colors hover:text-ink-primary"
                         >
                             <span>scroll to explore</span>
@@ -112,7 +111,7 @@ export function HeroSection({hero, nextSectionId}: HeroSectionProps) {
                                 aria-hidden="true"
                                 className="transition-transform duration-150 group-hover:translate-y-0.5"
                             />
-                        </Link>
+                        </SectionLink>
                     </div>
                 )}
             </Container>

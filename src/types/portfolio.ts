@@ -42,8 +42,7 @@ export interface SiteSettings {
 }
 
 export interface HeroContent {
-    greeting: string;
-    name: string;
+    headline: string;
     professionalTitle: string;
     description: string;
     profileImageUrl: string | null;
@@ -154,6 +153,29 @@ export interface ContactValidationErrors {
     name?: string;
     email?: string;
     message?: string;
+}
+
+export interface ContactMessage {
+    id: string;
+    name: string;
+    email: string;
+    message: string;
+    isRead: boolean;
+    createdAt: string; // ISO timestamp
+}
+
+export interface AdminOverviewStats {
+    visibleSectionsCount: number;
+    totalSectionsCount: number;
+    experiencesCount: number;
+    educationCount: number;
+    projectsCount: number;
+    featuredProjectsCount: number;
+    photosCount: number;
+    featuredPhotosCount: number;
+    achievementsCount: number;
+    unreadMessagesCount: number;
+    totalMessagesCount: number;
 }
 
 export interface PortfolioHomepageData {

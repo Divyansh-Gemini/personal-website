@@ -1,5 +1,6 @@
 import type {
     Achievement,
+    ContactMessage,
     ContactSectionContent,
     EducationEntry,
     ExperienceEntry,
@@ -77,8 +78,7 @@ export const PREVIEW_SITE_SETTINGS: SiteSettings = {
 };
 
 export const PREVIEW_HERO: HeroContent = {
-    greeting: "Hi, I'm",
-    name: PREVIEW_SITE_SETTINGS.name,
+    headline: `Hi, I'm ${PREVIEW_SITE_SETTINGS.name}.`,
     professionalTitle: PREVIEW_SITE_SETTINGS.professionalTitle,
     description:
         "I enjoy building Android apps and bringing ideas to life through code.",
@@ -555,3 +555,33 @@ export const PREVIEW_CONTACT: ContactSectionContent = {
         "Have an idea, opportunity, or just want to say hello?",
     formHeading: "Send me a message.",
 };
+
+export const PREVIEW_CONTACT_MESSAGES: ContactMessage[] = [
+    {
+        id: "msg-01",
+        name: "Deepak Desai",
+        email: "deepak.desai@example.com",
+        message:
+            "Hi Divyansh, came across your Android work and photography gallery. Would love to connect regarding a mobile architecture talk at our upcoming developer meetup in Bengaluru.",
+        isRead: false,
+        createdAt: "2026-11-18T14:25:00.000Z",
+    },
+    {
+        id: "msg-02",
+        name: "Ananya Sharma",
+        email: "ananya.sharma@example.com",
+        message:
+            "Really enjoyed exploring Craft and Quest! Are you open to collaborating on an open-source Compose UI library?",
+        isRead: false,
+        createdAt: "2026-11-15T09:10:00.000Z",
+    },
+    {
+        id: "msg-03",
+        name: "Rohan Mehta",
+        email: "rohan.mehta@example.com",
+        message:
+            "Loved the Humayun's Tomb golden hour shot. What color profile do you typically shoot with on the A6400?",
+        isRead: true,
+        createdAt: "2026-11-10T18:40:00.000Z",
+    },
+];

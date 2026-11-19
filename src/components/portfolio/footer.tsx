@@ -1,4 +1,4 @@
-import Link from "next/link";
+import {SectionLink} from "@/components/portfolio/section-link";
 import {Container} from "@/components/ui/container";
 import {BrandIcon} from "@/components/ui/brand-icon";
 import type {SiteSettings} from "@/types/portfolio";
@@ -14,12 +14,12 @@ export function Footer({settings}: FooterProps) {
                 <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-start">
                     {/* Identity */}
                     <div className="space-y-1">
-                        <Link
+                        <SectionLink
                             href="/"
                             className="inline-block text-sm font-bold tracking-tight text-ink-primary transition-opacity hover:opacity-75"
                         >
                             {`{${settings.name}}`}
-                        </Link>
+                        </SectionLink>
                         <p className="text-xs text-ink-secondary">
                             {settings.professionalTitle}
                         </p>

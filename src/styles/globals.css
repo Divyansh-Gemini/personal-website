@@ -1,1 +1,271 @@
 @import "tailwindcss";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* ==========================================================================
+   Centralized Design System Tokens
+   Update tokens here to theme the entire public portfolio & admin dashboard.
+   ========================================================================== */
+
+:root,
+[data-theme="light"] {
+    color-scheme: light;
+
+    /* Surfaces */
+    --surface-page: #ffffff;
+    --surface-elevated: #fafafa;
+    --surface-subtle: #f4f4f5;
+    --surface-hover: #f0f0f2;
+    --surface-inverted: #09090b;
+    --surface-inverted-hover: #27272a;
+    --surface-photo-band: #050506;
+    --surface-photo-card: #121215;
+    --surface-overlay: rgba(9, 9, 11, 0.86);
+
+    /* Ink / Foreground */
+    --ink-primary: #09090b;
+    --ink-secondary: #3f3f46;
+    --ink-muted: #63636e;
+    --ink-placeholder: #8a8a96;
+    --ink-inverted: #ffffff;
+    --ink-on-photo-band: #fafafa;
+    --ink-on-photo-band-muted: #a1a1aa;
+
+    /* Borders */
+    --border-subtle: #e4e4e7;
+    --border-default: #d4d4d8;
+    --border-strong: #18181b;
+    --border-photo-frame: rgba(255, 255, 255, 0.16);
+    --border-photo-frame-hover: rgba(255, 255, 255, 0.36);
+
+    /* Interactive & Focus */
+    --focus-ring: #18181b;
+    --focus-ring-offset: #ffffff;
+
+    /* Semantic Status Tokens (WCAG AA compliant) */
+    --status-success-bg: #f0fdf4;
+    --status-success-border: #86efac;
+    --status-success-ink: #166534;
+
+    --status-error-bg: #fef2f2;
+    --status-error-border: #fca5a5;
+    --status-error-ink: #991b1b;
+
+    --status-warning-bg: #fffbeb;
+    --status-warning-border: #fcd34d;
+    --status-warning-ink: #92400e;
+
+    --status-info-bg: #f4f4f5;
+    --status-info-border: #d4d4d8;
+    --status-info-ink: #27272a;
+
+    /* Dot Grid Pattern Color (empty media / cover fallback) */
+    --pattern-dot: rgba(24, 24, 27, 0.12);
+
+    /* Elevation / Shadows */
+    --shadow-xs: 0 1px 2px 0 rgba(9, 9, 11, 0.04);
+    --shadow-sm: 0 1px 3px 0 rgba(9, 9, 11, 0.06), 0 1px 2px -1px rgba(9, 9, 11, 0.04);
+    --shadow-md: 0 8px 24px -6px rgba(9, 9, 11, 0.08), 0 2px 6px -2px rgba(9, 9, 11, 0.04);
+    --shadow-modal: 0 24px 64px -12px rgba(0, 0, 0, 0.45);
+
+    /* Layout & Geometry */
+    --container-max: 64rem;
+    --header-height: 4.5rem;
+    --radius-sm: 0.375rem;
+    --radius-md: 0.5rem;
+    --radius-lg: 0.75rem;
+    --radius-xl: 1rem;
+    --radius-2xl: 1.5rem;
+    --radius-full: 9999px;
+}
+
+[data-theme="dark"] {
+    color-scheme: dark;
+
+    /* Surfaces */
+    --surface-page: #0b0b0c;
+    --surface-elevated: #141417;
+    --surface-subtle: #1c1c21;
+    --surface-hover: #232329;
+    --surface-inverted: #fafafa;
+    --surface-inverted-hover: #e4e4e7;
+    --surface-photo-band: #030304;
+    --surface-photo-card: #121215;
+    --surface-overlay: rgba(0, 0, 0, 0.9);
+
+    /* Ink / Foreground */
+    --ink-primary: #f4f4f5;
+    --ink-secondary: #b4b4be;
+    --ink-muted: #8b8b96;
+    --ink-placeholder: #71717a;
+    --ink-inverted: #09090b;
+    --ink-on-photo-band: #fafafa;
+    --ink-on-photo-band-muted: #a1a1aa;
+
+    /* Borders */
+    --border-subtle: #242429;
+    --border-default: #32323a;
+    --border-strong: #d4d4d8;
+    --border-photo-frame: rgba(255, 255, 255, 0.14);
+    --border-photo-frame-hover: rgba(255, 255, 255, 0.36);
+
+    /* Interactive & Focus */
+    --focus-ring: #f4f4f5;
+    --focus-ring-offset: #0b0b0c;
+
+    /* Semantic Status Tokens (WCAG AA compliant in dark mode) */
+    --status-success-bg: #052e16;
+    --status-success-border: #166534;
+    --status-success-ink: #86efac;
+
+    --status-error-bg: #350a0a;
+    --status-error-border: #991b1b;
+    --status-error-ink: #fca5a5;
+
+    --status-warning-bg: #331f04;
+    --status-warning-border: #92400e;
+    --status-warning-ink: #fcd34d;
+
+    --status-info-bg: #1c1c21;
+    --status-info-border: #32323a;
+    --status-info-ink: #e4e4e7;
+
+    /* Dot Grid Pattern Color */
+    --pattern-dot: rgba(244, 244, 245, 0.12);
+
+    /* Elevation / Shadows */
+    --shadow-xs: 0 1px 2px 0 rgba(0, 0, 0, 0.35);
+    --shadow-sm: 0 2px 6px 0 rgba(0, 0, 0, 0.45);
+    --shadow-md: 0 10px 28px -6px rgba(0, 0, 0, 0.6);
+    --shadow-modal: 0 24px 64px -12px rgba(0, 0, 0, 0.8);
+}
+
+/* ==========================================================================
+   Tailwind v4 Theme Token Bridge
+   ========================================================================== */
+
+@theme inline {
+    /* Fonts */
+    --font-sans: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --font-photography: var(--font-kalam), cursive;
+
+    /* Semantic Colors */
+    --color-surface-page: var(--surface-page);
+    --color-surface-elevated: var(--surface-elevated);
+    --color-surface-subtle: var(--surface-subtle);
+    --color-surface-hover: var(--surface-hover);
+    --color-surface-inverted: var(--surface-inverted);
+    --color-surface-inverted-hover: var(--surface-inverted-hover);
+    --color-surface-photo-band: var(--surface-photo-band);
+    --color-surface-photo-card: var(--surface-photo-card);
+
+    --color-ink-primary: var(--ink-primary);
+    --color-ink-secondary: var(--ink-secondary);
+    --color-ink-muted: var(--ink-muted);
+    --color-ink-placeholder: var(--ink-placeholder);
+    --color-ink-inverted: var(--ink-inverted);
+    --color-ink-on-photo-band: var(--ink-on-photo-band);
+    --color-ink-on-photo-band-muted: var(--ink-on-photo-band-muted);
+
+    --color-border-subtle: var(--border-subtle);
+    --color-border-default: var(--border-default);
+    --color-border-strong: var(--border-strong);
+
+    --color-status-success-bg: var(--status-success-bg);
+    --color-status-success-border: var(--status-success-border);
+    --color-status-success-ink: var(--status-success-ink);
+
+    --color-status-error-bg: var(--status-error-bg);
+    --color-status-error-border: var(--status-error-border);
+    --color-status-error-ink: var(--status-error-ink);
+
+    --color-status-warning-bg: var(--status-warning-bg);
+    --color-status-warning-border: var(--status-warning-border);
+    --color-status-warning-ink: var(--status-warning-ink);
+
+    --color-status-info-bg: var(--status-info-bg);
+    --color-status-info-border: var(--status-info-border);
+    --color-status-info-ink: var(--status-info-ink);
+
+    /* Radii */
+    --radius-ds-sm: var(--radius-sm);
+    --radius-ds-md: var(--radius-md);
+    --radius-ds-lg: var(--radius-lg);
+    --radius-ds-xl: var(--radius-xl);
+    --radius-ds-2xl: var(--radius-2xl);
+
+    /* Shadows */
+    --shadow-ds-xs: var(--shadow-xs);
+    --shadow-ds-sm: var(--shadow-sm);
+    --shadow-ds-md: var(--shadow-md);
+    --shadow-ds-modal: var(--shadow-modal);
+}
+
+/* ==========================================================================
+   Base Document Styles & Accessibility Defaults
+   ========================================================================== */
+
+@layer base {
+    html {
+        scroll-behavior: smooth;
+        scroll-padding-top: calc(var(--header-height) + 1rem);
+        background-color: var(--surface-page);
+        color: var(--ink-primary);
+        font-family: var(--font-sans);
+        text-rendering: optimizeLegibility;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        html {
+            scroll-behavior: auto;
+        }
+
+        *,
+        *::before,
+        *::after {
+            animation-duration: 0.01ms !important;
+            animation-iteration-count: 1 !important;
+            transition-duration: 0.01ms !important;
+            scroll-behavior: auto !important;
+        }
+    }
+
+    body {
+        background-color: var(--surface-page);
+        color: var(--ink-primary);
+        font-family: var(--font-sans);
+        line-height: 1.65;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+    }
+
+    ::selection {
+        background-color: var(--surface-inverted);
+        color: var(--ink-inverted);
+    }
+
+    :focus-visible {
+        outline: 2px solid var(--focus-ring);
+        outline-offset: 2px;
+    }
+}
+
+/* ==========================================================================
+   Shared Surface Utilities
+   ========================================================================== */
+
+.bg-dot-grid {
+    background-image: radial-gradient(var(--pattern-dot) 1.25px, transparent 1.25px);
+    background-size: 16px 16px;
+}
+
+.photo-frame-border {
+    border: 1.5px solid var(--border-photo-frame);
+    transition: border-color 180ms ease, transform 220ms ease;
+}
+
+.photo-frame-border:hover,
+.photo-frame-border:focus-visible {
+    border-color: var(--border-photo-frame-hover);
+}

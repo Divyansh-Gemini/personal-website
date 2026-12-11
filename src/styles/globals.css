@@ -45,6 +45,8 @@
     --border-logo: #e4e4e7;
     --border-photo-frame: rgba(255, 255, 255, 0.16);
     --border-photo-frame-hover: rgba(255, 255, 255, 0.36);
+    --border-photo-carousel: rgba(255, 255, 255, 0.92);
+    --border-photo-carousel-hover: #ffffff;
 
     /* Interactive & Focus */
     --focus-ring: #18181b;
@@ -126,6 +128,8 @@
     --border-logo: rgba(255, 255, 255, 0.16);
     --border-photo-frame: rgba(255, 255, 255, 0.14);
     --border-photo-frame-hover: rgba(255, 255, 255, 0.36);
+    --border-photo-carousel: rgba(255, 255, 255, 0.92);
+    --border-photo-carousel-hover: #ffffff;
 
     /* Interactive & Focus */
     --focus-ring: #f4f4f5;
@@ -292,12 +296,40 @@
     border-color: var(--border-photo-frame-hover);
 }
 
+.photo-carousel-frame {
+    border: 3px solid var(--border-photo-carousel);
+    transition: border-color 180ms ease, transform 220ms ease;
+}
+
+.photo-carousel-frame:hover,
+.photo-carousel-frame:focus-visible {
+    border-color: var(--border-photo-carousel-hover);
+}
+
 @keyframes shimmer-sweep {
     0% {
         transform: translateX(-100%);
     }
     100% {
         transform: translateX(100%);
+    }
+}
+
+@keyframes photo-carousel-scroll {
+    0% {
+        transform: translate3d(0, 0, 0);
+    }
+    100% {
+        transform: translate3d(-50%, 0, 0);
+    }
+}
+
+@keyframes photo-carousel-scroll-reverse {
+    0% {
+        transform: translate3d(-50%, 0, 0);
+    }
+    100% {
+        transform: translate3d(0, 0, 0);
     }
 }
 
@@ -334,10 +366,30 @@
             transparent 100%
         );
     }
+
+    .photo-carousel-track {
+        display: flex;
+        width: max-content;
+        will-change: transform;
+        animation: photo-carousel-scroll var(--carousel-duration, 120s) linear infinite;
+    }
+
+    .photo-carousel-track-reverse {
+        animation-name: photo-carousel-scroll-reverse;
+    }
+
+    .photo-carousel-viewport:hover .photo-carousel-track,
+    .photo-carousel-viewport:focus-within .photo-carousel-track {
+        animation-play-state: paused;
+    }
 }
 
 @media (prefers-reduced-motion: reduce) {
     .shimmer::after {
+        animation: none;
+    }
+
+    .photo-carousel-track {
         animation: none;
     }
 }

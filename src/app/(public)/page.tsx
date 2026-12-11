@@ -30,7 +30,7 @@ export default async function HomePage() {
     const showProjects =
         sections.projects.isVisible && data.featuredProjects.length > 0;
     const showPhotography =
-        sections.photography.isVisible && data.featuredPhotos.length > 0;
+        sections.photography.isVisible && data.photos.length > 0;
     const showAchievements =
         sections.achievements.isVisible && data.achievements.length > 0;
     const showContact = sections.contact.isVisible;
@@ -81,7 +81,7 @@ export default async function HomePage() {
             {showPhotography && (
                 <PhotographySection
                     title={sections.photography.title}
-                    photos={data.featuredPhotos}
+                    photos={data.photos}
                 />
             )}
 

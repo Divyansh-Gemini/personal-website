@@ -335,7 +335,7 @@ export const getHomepageData = cache(
       experiences,
       education,
       visibleProjects,
-      featuredPhotos,
+      visiblePhotos,
       achievements,
       contact,
     ] = await Promise.all([
@@ -345,7 +345,7 @@ export const getHomepageData = cache(
       getVisibleExperiences(),
       getVisibleEducation(),
       getVisibleProjects(),
-      getFeaturedPhotos(),
+      getVisiblePhotos(),
       getVisibleAchievements(),
       getContactSectionContent(),
     ]);
@@ -365,7 +365,7 @@ export const getHomepageData = cache(
       education,
       featuredProjects,
       hasUnfeaturedProjects,
-      featuredPhotos,
+      photos: visiblePhotos,
       achievements,
       contact,
     };
@@ -399,7 +399,7 @@ export const getPublicNavigationSections = cache(
       photography: {
         ...sections.photography,
         isVisible:
-          sections.photography.isVisible && data.featuredPhotos.length > 0,
+          sections.photography.isVisible && data.photos.length > 0,
       },
       achievements: {
         ...sections.achievements,

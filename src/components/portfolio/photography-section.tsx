@@ -1,6 +1,6 @@
 import {Container} from "@/components/ui/container";
 import {SectionHeading} from "@/components/ui/section-heading";
-import {PhotoGrid} from "@/components/portfolio/photo-grid";
+import {PhotoCarousel} from "@/components/portfolio/photo-carousel";
 import type {Photo} from "@/types/portfolio";
 
 interface PhotographySectionProps {
@@ -17,7 +17,7 @@ export function PhotographySection({title, photos}: PhotographySectionProps) {
         <section
             id="photography"
             aria-labelledby="photography-heading"
-            className="my-8 border-y border-border-subtle/20 bg-surface-photo-band py-16 text-ink-on-photo-band sm:my-12 sm:py-20"
+            className="my-8 border-y border-border-subtle/20 bg-surface-photo-band py-20 text-ink-on-photo-band sm:my-12 sm:py-24 lg:py-28"
         >
             <Container>
                 <SectionHeading
@@ -27,9 +27,9 @@ export function PhotographySection({title, photos}: PhotographySectionProps) {
                     actionHref="/photography"
                     actionLabel="View all"
                 />
-
-                <PhotoGrid photos={photos} variant="featured"/>
             </Container>
+
+            <PhotoCarousel photos={photos}/>
         </section>
     );
 }

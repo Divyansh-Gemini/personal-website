@@ -31,7 +31,7 @@ export function PhotoCollection({title, photos}: PhotoCollectionProps) {
                     </h1>
                     <p className="max-w-xl text-xs leading-relaxed text-ink-secondary sm:text-sm">
                         Moments, architecture, light, and places captured through the lens.
-                        Select any photograph to view full frame and camera details.
+                        Click any photograph to view full frame and camera details.
                     </p>
                 </div>
 

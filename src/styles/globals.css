@@ -378,7 +378,6 @@
         animation-name: photo-carousel-scroll-reverse;
     }
 
-    .photo-carousel-viewport:hover .photo-carousel-track,
     .photo-carousel-viewport:focus-within .photo-carousel-track {
         animation-play-state: paused;
     }

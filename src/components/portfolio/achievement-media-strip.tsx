@@ -1,11 +1,11 @@
 "use client";
 
 import {useState} from "react";
-import Image from "next/image";
 import {
     ImageLightbox,
     type LightboxImageItem,
 } from "@/components/ui/image-lightbox";
+import {ShimmerImage} from "@/components/ui/shimmer-image";
 import type {AchievementMedia} from "@/types/portfolio";
 
 interface AchievementMediaStripProps {
@@ -38,7 +38,7 @@ export function AchievementMediaStrip({achievementTitle, media}: AchievementMedi
                         aria-label={`View larger image: ${item.altText}`}
                         className="group relative h-12 w-16 overflow-hidden rounded-[var(--radius-md)] border border-border-default bg-surface-subtle transition-all duration-150 hover:border-border-strong hover:shadow-[var(--shadow-xs)] sm:h-14 sm:w-20 cursor-pointer"
                     >
-                        <Image
+                        <ShimmerImage
                             src={item.imageUrl}
                             alt={item.altText}
                             fill

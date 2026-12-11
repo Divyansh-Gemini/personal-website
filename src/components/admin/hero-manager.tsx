@@ -4,6 +4,7 @@ import {useEffect, useRef, useState, type FormEvent} from "react";
 import {
     ArrowUpRightIcon,
     CheckIcon,
+    CircleNotchIcon,
     FloppyDiskIcon,
 } from "@phosphor-icons/react";
 import {
@@ -12,9 +13,12 @@ import {
     CardContent,
     ImageUploadField,
     Input,
+    ShimmerNativeImage,
     Textarea,
 } from "@/components/ui";
+import {saveHeroContentAction} from "@/lib/actions/admin";
 import {getInitials} from "@/lib/formatters";
+import {usePendingUploads} from "@/lib/media/use-pending-uploads";
 import type {HeroContent} from "@/types/portfolio";
 
 interface HeroErrors {
@@ -26,8 +30,11 @@ interface HeroErrors {
 export function HeroManager({initialHero}: { initialHero: HeroContent }) {
     const [hero, setHero] = useState<HeroContent>(initialHero);
     const [errors, setErrors] = useState<HeroErrors>({});
+    const [submitError, setSubmitError] = useState<string | null>(null);
+    const [isSaving, setIsSaving] = useState(false);
     const [saved, setSaved] = useState(false);
     const savedTimerRef = useRef<number | null>(null);
+    const pendingProfileImage = usePendingUploads();
 
     useEffect(() => {
         return () => {
@@ -43,13 +50,15 @@ export function HeroManager({initialHero}: { initialHero: HeroContent }) {
     ) {
         setHero((prev) => ({...prev, [field]: value}));
         setSaved(false);
+        setSubmitError(null);
         if (field in errors) {
             setErrors((prev) => ({...prev, [field]: undefined}));
         }
     }
 
-    function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    async function handleSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
+        if (isSaving) return;
 
         const nextErrors: HeroErrors = {};
         if (!hero.headline.trim()) nextErrors.headline = "Headline is required.";
@@ -67,11 +76,37 @@ export function HeroManager({initialHero}: { initialHero: HeroContent }) {
         }
 
         setErrors({});
-        setSaved(true);
-        if (savedTimerRef.current !== null) {
-            window.clearTimeout(savedTimerRef.current);
+        setSubmitError(null);
+        setIsSaving(true);
+
+        try {
+            const result = await saveHeroContentAction({
+                headline: hero.headline,
+                professionalTitle: hero.professionalTitle,
+                description: hero.description,
+                profileImageUrl: hero.profileImageUrl,
+                profileImageAlt: hero.profileImageAlt,
+                resumeUrl: hero.resumeUrl,
+            });
+
+            if (!result.ok) {
+                if (result.fieldErrors) {
+                    setErrors(result.fieldErrors);
+                }
+                setSubmitError(result.error);
+                return;
+            }
+
+            pendingProfileImage.commitSaved(result.data.profileImageUrl);
+            setHero(result.data);
+            setSaved(true);
+            if (savedTimerRef.current !== null) {
+                window.clearTimeout(savedTimerRef.current);
+            }
+            savedTimerRef.current = window.setTimeout(() => setSaved(false), 2000);
+        } finally {
+            setIsSaving(false);
         }
-        savedTimerRef.current = window.setTimeout(() => setSaved(false), 2000);
     }
 
     return (
@@ -124,16 +159,38 @@ export function HeroManager({initialHero}: { initialHero: HeroContent }) {
 
                         <ImageUploadField
                             label="Profile image"
+                            uploadCategory="profile"
                             value={hero.profileImageUrl}
                             onChange={(url) => updateField("profileImageUrl", url)}
+                            pendingUploads={pendingProfileImage}
                             aspectClassName="h-28 w-28 rounded-[var(--radius-2xl)]"
                         />
                     </CardContent>
                 </Card>
 
-                <div className="flex justify-end">
-                    <Button type="submit" variant="primary" size="md">
-                        {saved ? (
+                <div className="flex items-center justify-end gap-3">
+                    {submitError && (
+                        <p role="alert" className="text-xs text-status-error-ink">
+                            {submitError}
+                        </p>
+                    )}
+                    <Button
+                        type="submit"
+                        variant="primary"
+                        size="md"
+                        isLoading={isSaving}
+                    >
+                        {isSaving ? (
+                            <>
+                                <CircleNotchIcon
+                                    size={16}
+                                    weight="bold"
+                                    aria-hidden="true"
+                                    className="animate-spin"
+                                />
+                                <span>Saving...</span>
+                            </>
+                        ) : saved ? (
                             <>
                                 <CheckIcon size={16} weight="bold" aria-hidden="true"/>
                                 <span>Saved</span>
@@ -169,10 +226,9 @@ export function HeroManager({initialHero}: { initialHero: HeroContent }) {
                                 </div>
 
                                 <div
-                                    className="h-16 w-16 shrink-0 overflow-hidden rounded-[var(--radius-xl)] border border-border-subtle bg-surface-subtle">
+                                    className="relative h-16 w-16 shrink-0 overflow-hidden rounded-[var(--radius-xl)] border border-border-subtle bg-surface-subtle">
                                     {hero.profileImageUrl ? (
-                                        // eslint-disable-next-line @next/next/no-img-element
-                                        <img
+                                        <ShimmerNativeImage
                                             src={hero.profileImageUrl}
                                             alt={hero.profileImageAlt}
                                             className="h-full w-full object-cover"

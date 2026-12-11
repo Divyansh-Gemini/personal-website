@@ -94,7 +94,10 @@ export interface Project {
     liveUrl: string | null;
     isVisible: boolean;
     isFeatured: boolean;
+    sortOrder: number;
 }
+
+export type CaptureDatePrecision = "year" | "month" | "day";
 
 export interface Photo {
     id: string;
@@ -105,7 +108,7 @@ export interface Photo {
     height: number;
     description: string | null;
     location: string | null;
-    captureDate: string | null;
+    captureDate: string | null; // "YYYY", "YYYY-MM", or "YYYY-MM-DD"
     camera: string | null;
     lens: string | null;
     focalLength: string | null;

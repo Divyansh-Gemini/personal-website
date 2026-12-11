@@ -25,6 +25,11 @@ interface UseDragReorderOptions<T> {
      * Keep false for rows containing text inputs/selects so text selection stays natural.
      */
     dragWholeRow?: boolean;
+    /**
+     * Use "grid" for multi-column card grids so horizontal pointer position
+     * and Left/Right arrow keys control drop placement naturally.
+     */
+    orientation?: "vertical" | "grid";
 }
 
 function reorderList<T>(list: T[], fromIndex: number, toIndex: number): T[] {
@@ -49,6 +54,7 @@ export function useDragReorder<T>({
                                       getId,
                                       onReorder,
                                       dragWholeRow = false,
+                                      orientation = "vertical",
                                   }: UseDragReorderOptions<T>) {
     const [draggedId, setDraggedId] = useState<string | null>(null);
     const [dropIndicator, setDropIndicator] = useState<DropIndicator | null>(
@@ -139,9 +145,14 @@ export function useDragReorder<T>({
                 event.dataTransfer.dropEffect = "move";
 
                 const rect = event.currentTarget.getBoundingClientRect();
-                const midpoint = rect.top + rect.height / 2;
                 const position: "before" | "after" =
-                    event.clientY < midpoint ? "before" : "after";
+                    orientation === "grid"
+                        ? event.clientX < rect.left + rect.width / 2
+                            ? "before"
+                            : "after"
+                        : event.clientY < rect.top + rect.height / 2
+                            ? "before"
+                            : "after";
                 setIndicator({id, position});
             },
             onDrop: (event: DragEvent<HTMLElement>) => {
@@ -173,10 +184,16 @@ export function useDragReorder<T>({
                 }
             },
             onKeyDown: (event: KeyboardEvent<HTMLButtonElement>) => {
-                if (event.key === "ArrowUp") {
+                if (
+                    event.key === "ArrowUp" ||
+                    (orientation === "grid" && event.key === "ArrowLeft")
+                ) {
                     event.preventDefault();
                     moveByKeyboard(index, -1);
-                } else if (event.key === "ArrowDown") {
+                } else if (
+                    event.key === "ArrowDown" ||
+                    (orientation === "grid" && event.key === "ArrowRight")
+                ) {
                     event.preventDefault();
                     moveByKeyboard(index, 1);
                 }

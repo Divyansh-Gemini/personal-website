@@ -1,24 +1,31 @@
-import type {ReactNode} from "react";
-import {AdminShell} from "@/components/admin/admin-shell";
+import type { ReactNode } from "react";
+import { AdminShell } from "@/components/admin/admin-shell";
 import {
-    getAdminSiteSettings,
-    getAdminUnreadMessagesCount,
+  getAdminSiteSettings,
+  getAdminUnreadMessagesCount,
 } from "@/lib/data/admin";
+import { requireAdminOrRedirect } from "@/lib/supabase/auth";
 
-export default async function AdminDashboardLayout({children}: {
-    children: ReactNode;
+export const dynamic = "force-dynamic";
+
+export default async function AdminDashboardLayout({
+  children,
+}: {
+  children: ReactNode;
 }) {
-    const [settings, unreadMessagesCount] = await Promise.all([
-        getAdminSiteSettings(),
-        getAdminUnreadMessagesCount(),
-    ]);
+  await requireAdminOrRedirect();
 
-    return (
-        <AdminShell
-            siteName={settings.name}
-            unreadMessagesCount={unreadMessagesCount}
-        >
-            {children}
-        </AdminShell>
-    );
+  const [settings, unreadMessagesCount] = await Promise.all([
+    getAdminSiteSettings(),
+    getAdminUnreadMessagesCount(),
+  ]);
+
+  return (
+    <AdminShell
+      siteName={settings.name}
+      unreadMessagesCount={unreadMessagesCount}
+    >
+      {children}
+    </AdminShell>
+  );
 }

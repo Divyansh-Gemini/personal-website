@@ -1,6 +1,6 @@
 "use client";
 
-import {useEffect, useState, type ReactNode} from "react";
+import {useEffect, useState, type MouseEvent, type ReactNode} from "react";
 import Link from "next/link";
 import {usePathname} from "next/navigation";
 import {
@@ -19,7 +19,9 @@ import {
     XIcon,
     type Icon,
 } from "@phosphor-icons/react";
+import {AdminTabSkeleton} from "@/components/admin/admin-loading-skeletons";
 import {ThemeToggle} from "@/components/theme/theme-toggle";
+import {signOutAdminAction} from "@/lib/actions/auth";
 import {cn} from "@/lib/cn";
 
 interface AdminNavItem {
@@ -43,6 +45,19 @@ export function AdminShell({
                            }: AdminShellProps) {
     const pathname = usePathname();
     const [mobileOpen, setMobileOpen] = useState(false);
+    const [navTransition, setNavTransition] = useState<{
+        targetHref: string;
+        fromPathname: string;
+    } | null>(null);
+
+    const pendingHref =
+        navTransition &&
+        navTransition.fromPathname === pathname &&
+        navTransition.targetHref !== pathname
+            ? navTransition.targetHref
+            : null;
+
+    const effectivePathname = pendingHref ?? pathname;
 
     const navGroups: Array<{ label: string; items: AdminNavItem[] }> = [
         {
@@ -105,11 +120,51 @@ export function AdminShell({
         return () => window.removeEventListener("keydown", handleKeyDown);
     }, [mobileOpen]);
 
+    useEffect(() => {
+        if (!pendingHref) return;
+
+        function handlePopState() {
+            setNavTransition(null);
+        }
+
+        window.addEventListener("popstate", handlePopState);
+        return () => window.removeEventListener("popstate", handlePopState);
+    }, [pendingHref]);
+
+    function handleNavClick(
+        event: MouseEvent<HTMLAnchorElement>,
+        href: string,
+        onNavigate?: () => void,
+    ) {
+        onNavigate?.();
+
+        if (
+            event.defaultPrevented ||
+            event.button !== 0 ||
+            event.metaKey ||
+            event.ctrlKey ||
+            event.shiftKey ||
+            event.altKey
+        ) {
+            return;
+        }
+
+        if (href === pathname) {
+            setNavTransition(null);
+            return;
+        }
+
+        setNavTransition({targetHref: href, fromPathname: pathname});
+    }
+
     function isActive(item: AdminNavItem): boolean {
         if (item.exact) {
-            return pathname === item.href;
+            return effectivePathname === item.href;
         }
-        return pathname === item.href || pathname.startsWith(`${item.href}/`);
+        return (
+            effectivePathname === item.href ||
+            effectivePathname.startsWith(`${item.href}/`)
+        );
     }
 
     const activeNavItem = navGroups
@@ -124,7 +179,7 @@ export function AdminShell({
                     className="flex h-[var(--header-height)] items-center justify-between border-b border-border-subtle px-5">
                     <Link
                         href="/admin"
-                        onClick={onNavigate}
+                        onClick={(event) => handleNavClick(event, "/admin", onNavigate)}
                         className="min-w-0 truncate text-sm font-bold tracking-tight text-ink-primary"
                     >
                         {`{${siteName}}`}
@@ -164,7 +219,9 @@ export function AdminShell({
                                         <li key={item.href}>
                                             <Link
                                                 href={item.href}
-                                                onClick={onNavigate}
+                                                onClick={(event) =>
+                                                    handleNavClick(event, item.href, onNavigate)
+                                                }
                                                 aria-current={active ? "page" : undefined}
                                                 className={cn(
                                                     "flex items-center justify-between gap-2.5 rounded-[var(--radius-md)] px-2.5 py-2 text-xs font-medium transition-colors",
@@ -173,15 +230,15 @@ export function AdminShell({
                                                         : "text-ink-secondary hover:bg-surface-subtle hover:text-ink-primary",
                                                 )}
                                             >
-                        <span className="flex min-w-0 items-center gap-2.5">
-                          <IconComponent
-                              size={16}
-                              weight={active ? "fill" : "regular"}
-                              aria-hidden="true"
-                              className="shrink-0"
-                          />
-                          <span className="truncate">{item.label}</span>
-                        </span>
+                                                <span className="flex min-w-0 items-center gap-2.5">
+                                                    <IconComponent
+                                                        size={16}
+                                                        weight={active ? "fill" : "regular"}
+                                                        aria-hidden="true"
+                                                        className="shrink-0"
+                                                    />
+                                                    <span className="truncate">{item.label}</span>
+                                                </span>
 
                                                 {typeof item.badgeCount === "number" &&
                                                     item.badgeCount > 0 && (
@@ -193,8 +250,8 @@ export function AdminShell({
                                                                     : "border border-status-error-border bg-status-error-bg text-status-error-ink",
                                                             )}
                                                         >
-                              {item.badgeCount}
-                            </span>
+                                                            {item.badgeCount}
+                                                        </span>
                                                     )}
                                             </Link>
                                         </li>
@@ -217,14 +274,16 @@ export function AdminShell({
                         <ArrowSquareOutIcon size={14} aria-hidden="true"/>
                     </Link>
 
-                    <Link
-                        href="/admin/login"
-                        onClick={onNavigate}
-                        className="flex items-center gap-2.5 rounded-[var(--radius-md)] px-2.5 py-2 text-xs font-medium text-ink-secondary transition-colors hover:bg-status-error-bg hover:text-status-error-ink"
-                    >
-                        <SignOutIcon size={15} aria-hidden="true"/>
-                        <span>Sign out</span>
-                    </Link>
+                    <form action={signOutAdminAction}>
+                        <button
+                            type="submit"
+                            onClick={onNavigate}
+                            className="flex w-full items-center gap-2.5 rounded-[var(--radius-md)] px-2.5 py-2 text-left text-xs font-medium text-ink-secondary transition-colors hover:bg-status-error-bg hover:text-status-error-ink cursor-pointer"
+                        >
+                            <SignOutIcon size={15} aria-hidden="true"/>
+                            <span>Sign out</span>
+                        </button>
+                    </form>
                 </div>
             </div>
         );
@@ -292,7 +351,7 @@ export function AdminShell({
                     id="admin-main-content"
                     className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-8"
                 >
-                    {children}
+                    {pendingHref ? <AdminTabSkeleton href={pendingHref}/> : children}
                 </main>
             </div>
         </div>

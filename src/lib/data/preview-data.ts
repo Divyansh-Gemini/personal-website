@@ -164,6 +164,7 @@ export const PREVIEW_PROJECTS: Project[] = [
         liveUrl: "https://example.com",
         isVisible: true,
         isFeatured: true,
+        sortOrder: 1,
     },
     {
         id: "proj-craft",
@@ -178,6 +179,7 @@ export const PREVIEW_PROJECTS: Project[] = [
         liveUrl: "https://example.com",
         isVisible: true,
         isFeatured: true,
+        sortOrder: 2,
     },
     {
         id: "proj-ymht-connect",
@@ -192,6 +194,7 @@ export const PREVIEW_PROJECTS: Project[] = [
         liveUrl: "https://example.com",
         isVisible: true,
         isFeatured: true,
+        sortOrder: 3,
     },
     {
         id: "proj-droid-kit",
@@ -206,6 +209,7 @@ export const PREVIEW_PROJECTS: Project[] = [
         liveUrl: null,
         isVisible: true,
         isFeatured: false,
+        sortOrder: 4,
     },
 ];
 

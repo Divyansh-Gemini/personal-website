@@ -1,4 +1,8 @@
-import type {ExperienceCompanyGroup, ExperienceEntry} from "@/types/portfolio";
+import type {
+    ExperienceCompanyGroup,
+    ExperienceEntry,
+    Photo,
+} from "@/types/portfolio";
 
 const SHORT_MONTH_NAMES = [
     "Jan",
@@ -44,10 +48,18 @@ export function formatYear(isoDate: string): string {
 }
 
 /**
- * Formats a full capture date deterministically as "DD Mon YYYY" (e.g., "14 Nov 2024").
+ * Formats a full or partial capture date deterministically:
+ * - "YYYY-MM-DD" -> "14 Nov 2024"
+ * - "YYYY-MM"    -> "Nov 2024"
+ * - "YYYY"       -> "2024"
  */
 export function formatCaptureDate(isoDate: string): string {
-    const parts = isoDate.split("-");
+    const trimmed = isoDate.trim();
+    if (/^\d{4}$/.test(trimmed)) {
+        return trimmed;
+    }
+
+    const parts = trimmed.split("-");
     const year = Number(parts[0]);
     const monthIndex = parts.length >= 2 ? Number(parts[1]) - 1 : -1;
     const day = parts.length >= 3 ? Number(parts[2]) : NaN;
@@ -64,7 +76,47 @@ export function formatCaptureDate(isoDate: string): string {
         return `${day} ${SHORT_MONTH_NAMES[monthIndex]} ${year}`;
     }
 
-    return formatMonthYear(isoDate);
+    return formatMonthYear(trimmed);
+}
+
+export type PhotoDateSortOrder = "desc" | "asc";
+
+function normalizeCaptureDateSortKey(captureDate: string | null): string | null {
+    const trimmed = captureDate?.trim();
+    if (!trimmed) return null;
+    if (/^\d{4}$/.test(trimmed)) return `${trimmed}-01-01`;
+    if (/^\d{4}-\d{2}$/.test(trimmed)) return `${trimmed}-01`;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+    return null;
+}
+
+/**
+ * Sorts photographs by capture date (descending = latest first, ascending = oldest first).
+ * Undated photographs are always placed at the end regardless of sort direction.
+ */
+export function sortPhotosByCaptureDate(
+    photos: Photo[],
+    order: PhotoDateSortOrder = "desc",
+): Photo[] {
+    return [...photos].sort((a, b) => {
+        const keyA = normalizeCaptureDateSortKey(a.captureDate);
+        const keyB = normalizeCaptureDateSortKey(b.captureDate);
+
+        if (keyA === null && keyB === null) return 0;
+        if (keyA === null) return 1;
+        if (keyB === null) return -1;
+
+        const cmp =
+            order === "asc"
+                ? keyA.localeCompare(keyB)
+                : keyB.localeCompare(keyA);
+        if (cmp !== 0) return cmp;
+
+        // If normalized dates match (e.g. "2024-01-01" vs "2024"), keep exact/more specific dates first in desc.
+        const lenA = a.captureDate?.trim().length ?? 0;
+        const lenB = b.captureDate?.trim().length ?? 0;
+        return order === "asc" ? lenA - lenB : lenB - lenA;
+    });
 }
 
 /**

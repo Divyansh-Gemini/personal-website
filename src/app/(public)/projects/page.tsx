@@ -11,6 +11,8 @@ import {
     getVisibleProjects,
 } from "@/lib/data/portfolio";
 
+export const revalidate = 60;
+
 export async function generateMetadata(): Promise<Metadata> {
     const settings = await getSiteSettings();
     return {

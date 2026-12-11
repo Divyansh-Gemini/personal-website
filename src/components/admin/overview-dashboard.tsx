@@ -10,6 +10,7 @@ import {
     SlidersHorizontalIcon,
 } from "@phosphor-icons/react";
 import {Card, CardContent, VisibilityToggle} from "@/components/ui";
+import {toggleSectionVisibilityAction} from "@/lib/actions/admin";
 import {cn} from "@/lib/cn";
 import {formatCaptureDate} from "@/lib/formatters";
 import type {
@@ -46,12 +47,18 @@ export function OverviewDashboard({
         (section) => section.isVisible,
     ).length;
 
-    function handleToggleSection(key: SectionKey, nextVisible: boolean) {
+    async function handleToggleSection(key: SectionKey, nextVisible: boolean) {
+        const previous = sections;
         setSections((prev) =>
             prev.map((section) =>
                 section.key === key ? {...section, isVisible: nextVisible} : section,
             ),
         );
+
+        const result = await toggleSectionVisibilityAction(key, nextVisible);
+        if (!result.ok) {
+            setSections(previous);
+        }
     }
 
     const summaryCards = [

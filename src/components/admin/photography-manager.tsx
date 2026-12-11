@@ -1,36 +1,56 @@
 "use client";
 
-import {useState, type FormEvent} from "react";
+import {useEffect, useMemo, useRef, useState, type FormEvent} from "react";
 import {
     CameraIcon,
     HeartIcon,
+    InfoIcon,
     PencilSimpleIcon,
     PlusIcon,
     TrashIcon,
 } from "@phosphor-icons/react";
 import {AdminPageHeader} from "@/components/admin/admin-page-header";
+import {PhotoSortDropdown} from "@/components/portfolio/photo-sort-dropdown";
 import {
     Badge,
     Button,
     Card,
     CardContent,
     ConfirmDialog,
-    DatePicker,
     Dialog,
     EmptyState,
     ImageUploadField,
     Input,
+    PartialDatePicker,
+    ShimmerNativeImage,
     Switch,
     Textarea,
     VisibilityToggle,
+    type UploadedImageMeta,
 } from "@/components/ui";
+import {
+    deletePhotoAction,
+    savePhotoAction,
+    togglePhotoFlagAction,
+} from "@/lib/actions/admin";
 import {cn} from "@/lib/cn";
-import {formatCaptureDate} from "@/lib/formatters";
+import {
+    formatCaptureDate,
+    sortPhotosByCaptureDate,
+    type PhotoDateSortOrder,
+} from "@/lib/formatters";
+import {
+    PHOTO_METADATA_FIELDS,
+    type ExtractedPhotoMetadata,
+} from "@/lib/media/types";
+import {usePendingUploads} from "@/lib/media/use-pending-uploads";
 import type {Photo} from "@/types/portfolio";
 
 interface PhotoFormState {
     title: string;
     imageUrl: string | null;
+    width: number;
+    height: number;
     description: string;
     location: string;
     captureDate: string;
@@ -46,11 +66,14 @@ interface PhotoFormState {
 
 interface PhotoFormErrors {
     imageUrl?: string;
+    captureDate?: string;
 }
 
 const EMPTY_FORM: PhotoFormState = {
     title: "",
     imageUrl: null,
+    width: 1200,
+    height: 900,
     description: "",
     location: "",
     captureDate: "",
@@ -70,24 +93,59 @@ export function PhotographyManager({
     initialPhotos: Photo[];
 }) {
     const [photos, setPhotos] = useState<Photo[]>(initialPhotos);
+    const [sortOrder, setSortOrder] = useState<PhotoDateSortOrder>("desc");
     const [dialogOpen, setDialogOpen] = useState(false);
     const [editingId, setEditingId] = useState<string | null>(null);
     const [form, setForm] = useState<PhotoFormState>(EMPTY_FORM);
     const [errors, setErrors] = useState<PhotoFormErrors>({});
+    const [submitError, setSubmitError] = useState<string | null>(null);
+    const [isSaving, setIsSaving] = useState(false);
     const [deletingPhoto, setDeletingPhoto] = useState<Photo | null>(null);
+    const [isDeleting, setIsDeleting] = useState(false);
+    const [autoFillNotice, setAutoFillNotice] = useState<string | null>(null);
+    const latestFormRef = useRef<PhotoFormState>(form);
+    const autoFilledFieldsRef = useRef<Set<keyof ExtractedPhotoMetadata>>(
+        new Set(),
+    );
+    const pendingPhoto = usePendingUploads();
+
+    const sortedPhotos = useMemo(
+        () => sortPhotosByCaptureDate(photos, sortOrder),
+        [photos, sortOrder],
+    );
+
+    useEffect(() => {
+        latestFormRef.current = form;
+    }, [form]);
+
+    function closeDialog() {
+        pendingPhoto.discardAll();
+        autoFilledFieldsRef.current.clear();
+        setAutoFillNotice(null);
+        setDialogOpen(false);
+    }
 
     function openCreateDialog() {
+        pendingPhoto.discardAll();
+        autoFilledFieldsRef.current.clear();
+        setAutoFillNotice(null);
         setEditingId(null);
         setForm(EMPTY_FORM);
         setErrors({});
+        setSubmitError(null);
         setDialogOpen(true);
     }
 
     function openEditDialog(photo: Photo) {
+        pendingPhoto.discardAll();
+        autoFilledFieldsRef.current.clear();
+        setAutoFillNotice(null);
         setEditingId(photo.id);
         setForm({
             title: photo.title,
             imageUrl: photo.imageUrl,
+            width: photo.width,
+            height: photo.height,
             description: photo.description ?? "",
             location: photo.location ?? "",
             captureDate: photo.captureDate ?? "",
@@ -101,68 +159,147 @@ export function PhotographyManager({
             isFeatured: photo.isFeatured,
         });
         setErrors({});
+        setSubmitError(null);
         setDialogOpen(true);
     }
 
-    function handleSave(event: FormEvent<HTMLFormElement>) {
+    function updateMetadataField(
+        field: keyof ExtractedPhotoMetadata,
+        value: string,
+    ) {
+        autoFilledFieldsRef.current.delete(field);
+        setForm((prev) => ({...prev, [field]: value}));
+        if (field === "captureDate") {
+            setErrors((prev) => ({...prev, captureDate: undefined}));
+        }
+    }
+
+    function handleUploadComplete(meta: UploadedImageMeta) {
+        const exif = meta.exif;
+        const current = latestFormRef.current;
+        const patch: Partial<PhotoFormState> = {
+            width: meta.width,
+            height: meta.height,
+        };
+        let filledCount = 0;
+
+        if (exif) {
+            for (const field of PHOTO_METADATA_FIELDS) {
+                const extracted = exif[field];
+                const isCurrentlyEmpty = !current[field].trim();
+                const wasAutoFilled = autoFilledFieldsRef.current.has(field);
+
+                if (extracted && (isCurrentlyEmpty || wasAutoFilled)) {
+                    patch[field] = extracted;
+                    autoFilledFieldsRef.current.add(field);
+                    filledCount += 1;
+                } else if (!extracted && wasAutoFilled) {
+                    patch[field] = "";
+                    autoFilledFieldsRef.current.delete(field);
+                }
+            }
+        }
+
+        setForm((prev) => ({...prev, ...patch}));
+
+        if (patch.captureDate) {
+            setErrors((prev) => ({...prev, captureDate: undefined}));
+        }
+
+        setAutoFillNotice(
+            filledCount > 0
+                ? `Auto-filled ${filledCount} ${filledCount === 1 ? "detail" : "details"} from image metadata.`
+                : null,
+        );
+    }
+
+    async function handleSave(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
+        if (isSaving) return;
 
         if (!form.imageUrl) {
             setErrors({imageUrl: "Please upload a photograph before saving."});
             return;
         }
 
-        const existing = editingId
-            ? photos.find((item) => item.id === editingId)
-            : null;
+        setIsSaving(true);
+        setSubmitError(null);
 
-        const record: Photo = {
-            id: editingId ?? `photo-${Date.now()}`,
-            title: form.title.trim() || "Untitled photograph",
-            imageUrl: form.imageUrl,
-            thumbnailUrl: form.imageUrl,
-            width: existing?.width ?? 1200,
-            height: existing?.height ?? 900,
-            description: form.description.trim() || null,
-            location: form.location.trim() || null,
-            captureDate: form.captureDate || null,
-            camera: form.camera.trim() || null,
-            lens: form.lens.trim() || null,
-            focalLength: form.focalLength.trim() || null,
-            aperture: form.aperture.trim() || null,
-            shutterSpeed: form.shutterSpeed.trim() || null,
-            iso: form.iso.trim() || null,
-            isVisible: form.isVisible,
-            isFeatured: form.isFeatured,
-        };
+        try {
+            const result = await savePhotoAction({
+                id: editingId,
+                title: form.title.trim() || "Untitled photograph",
+                imageUrl: form.imageUrl,
+                width: form.width,
+                height: form.height,
+                description: form.description.trim() || null,
+                location: form.location.trim() || null,
+                captureDate: form.captureDate || null,
+                camera: form.camera.trim() || null,
+                lens: form.lens.trim() || null,
+                focalLength: form.focalLength.trim() || null,
+                aperture: form.aperture.trim() || null,
+                shutterSpeed: form.shutterSpeed.trim() || null,
+                iso: form.iso.trim() || null,
+                isVisible: form.isVisible,
+                isFeatured: form.isFeatured,
+            });
 
-        if (editingId) {
-            setPhotos((prev) =>
-                prev.map((item) => (item.id === editingId ? record : item)),
-            );
-        } else {
-            setPhotos((prev) => [record, ...prev]);
+            if (!result.ok) {
+                if (result.fieldErrors) {
+                    setErrors(result.fieldErrors);
+                }
+                setSubmitError(result.error);
+                return;
+            }
+
+            const savedRecord = result.data;
+            if (editingId) {
+                setPhotos((prev) =>
+                    prev.map((item) => (item.id === editingId ? savedRecord : item)),
+                );
+            } else {
+                setPhotos((prev) => [savedRecord, ...prev]);
+            }
+
+            pendingPhoto.commitSaved(savedRecord.imageUrl);
+            setDialogOpen(false);
+        } finally {
+            setIsSaving(false);
         }
-
-        setDialogOpen(false);
     }
 
-    function togglePhotoFlag(
+    async function togglePhotoFlag(
         photo: Photo,
         field: "isVisible" | "isFeatured",
         value: boolean,
     ) {
+        const previous = photos;
         setPhotos((prev) =>
             prev.map((item) =>
                 item.id === photo.id ? {...item, [field]: value} : item,
             ),
         );
+
+        const result = await togglePhotoFlagAction(photo.id, field, value);
+        if (!result.ok) {
+            setPhotos(previous);
+        }
     }
 
-    function confirmDelete() {
-        if (!deletingPhoto) return;
-        setPhotos((prev) => prev.filter((item) => item.id !== deletingPhoto.id));
-        setDeletingPhoto(null);
+    async function confirmDelete() {
+        if (!deletingPhoto || isDeleting) return;
+        setIsDeleting(true);
+        try {
+            const targetId = deletingPhoto.id;
+            const result = await deletePhotoAction(targetId);
+            if (result.ok) {
+                setPhotos((prev) => prev.filter((item) => item.id !== targetId));
+                setDeletingPhoto(null);
+            }
+        } finally {
+            setIsDeleting(false);
+        }
     }
 
     return (
@@ -170,14 +307,24 @@ export function PhotographyManager({
             <AdminPageHeader
                 title="Photography"
                 actions={
-                    <Button variant="primary" size="sm" onClick={openCreateDialog}>
-                        <PlusIcon size={14} weight="bold" aria-hidden="true"/>
-                        <span>Upload photograph</span>
-                    </Button>
+                    <>
+                        {photos.length > 0 && (
+                            <PhotoSortDropdown
+                                value={sortOrder}
+                                onChange={setSortOrder}
+                                align="left"
+                                menuClassName="sm:right-0 sm:left-auto"
+                            />
+                        )}
+                        <Button variant="primary" size="sm" onClick={openCreateDialog}>
+                            <PlusIcon size={14} weight="bold" aria-hidden="true"/>
+                            <span>Upload photograph</span>
+                        </Button>
+                    </>
                 }
             />
 
-            {photos.length === 0 ? (
+            {sortedPhotos.length === 0 ? (
                 <EmptyState
                     icon={<CameraIcon size={20}/>}
                     title="No photographs uploaded yet"
@@ -191,7 +338,7 @@ export function PhotographyManager({
                 />
             ) : (
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                    {photos.map((photo) => {
+                    {sortedPhotos.map((photo) => {
                         const exifSummary = [
                             photo.focalLength,
                             photo.aperture,
@@ -212,10 +359,10 @@ export function PhotographyManager({
                             >
                                 <div
                                     className="relative aspect-[4/3] w-full overflow-hidden border-b border-border-subtle bg-surface-photo-card">
-                                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                                    <img
+                                    <ShimmerNativeImage
                                         src={photo.thumbnailUrl ?? photo.imageUrl}
                                         alt={photo.title}
+                                        shimmerTone="dark"
                                         className="h-full w-full object-cover"
                                     />
 
@@ -329,15 +476,21 @@ export function PhotographyManager({
 
             <Dialog
                 open={dialogOpen}
-                onClose={() => setDialogOpen(false)}
+                onClose={closeDialog}
                 title={editingId ? "Edit photograph" : "Upload photograph"}
                 size="lg"
                 footer={
                     <>
+                        {submitError && (
+                            <p role="alert" className="mr-auto text-xs text-status-error-ink">
+                                {submitError}
+                            </p>
+                        )}
                         <Button
                             variant="outline"
                             size="sm"
-                            onClick={() => setDialogOpen(false)}
+                            disabled={isSaving}
+                            onClick={closeDialog}
                         >
                             Cancel
                         </Button>
@@ -346,8 +499,13 @@ export function PhotographyManager({
                             form="photo-editor-form"
                             variant="primary"
                             size="sm"
+                            isLoading={isSaving}
                         >
-                            {editingId ? "Save changes" : "Save photograph"}
+                            {isSaving
+                                ? "Saving..."
+                                : editingId
+                                    ? "Save changes"
+                                    : "Save photograph"}
                         </Button>
                     </>
                 }
@@ -360,16 +518,26 @@ export function PhotographyManager({
                 >
                     <ImageUploadField
                         label="Photograph"
+                        uploadCategory="photography"
                         required
                         value={form.imageUrl}
                         onChange={(url) => {
                             setForm((prev) => ({...prev, imageUrl: url}));
                             setErrors((prev) => ({...prev, imageUrl: undefined}));
                         }}
+                        onUploadComplete={handleUploadComplete}
+                        pendingUploads={pendingPhoto}
                         error={errors.imageUrl}
                         allowRemove={false}
                         aspectClassName="h-28 w-40"
                     />
+
+                    {autoFillNotice && (
+                        <p className="inline-flex items-center gap-1.5 text-[11px] text-ink-secondary">
+                            <InfoIcon size={13} aria-hidden="true" className="shrink-0 text-ink-muted"/>
+                            <span>{autoFillNotice}</span>
+                        </p>
+                    )}
 
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <Input
@@ -385,7 +553,7 @@ export function PhotographyManager({
                             placeholder="New Delhi, India"
                             value={form.location}
                             onChange={(event) =>
-                                setForm((prev) => ({...prev, location: event.target.value}))
+                                updateMetadataField("location", event.target.value)
                             }
                         />
                     </div>
@@ -401,22 +569,20 @@ export function PhotographyManager({
                     />
 
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                        <DatePicker
+                        <PartialDatePicker
                             label="Capture date"
                             value={form.captureDate}
                             onChange={(value) =>
-                                setForm((prev) => ({
-                                    ...prev,
-                                    captureDate: value,
-                                }))
+                                updateMetadataField("captureDate", value)
                             }
+                            error={errors.captureDate}
                         />
                         <Input
                             label="Camera"
                             placeholder="Sony Alpha A6400"
                             value={form.camera}
                             onChange={(event) =>
-                                setForm((prev) => ({...prev, camera: event.target.value}))
+                                updateMetadataField("camera", event.target.value)
                             }
                         />
                         <Input
@@ -424,7 +590,7 @@ export function PhotographyManager({
                             placeholder="Sigma 18-50mm f/2.8"
                             value={form.lens}
                             onChange={(event) =>
-                                setForm((prev) => ({...prev, lens: event.target.value}))
+                                updateMetadataField("lens", event.target.value)
                             }
                         />
                     </div>
@@ -435,10 +601,7 @@ export function PhotographyManager({
                             placeholder="35mm"
                             value={form.focalLength}
                             onChange={(event) =>
-                                setForm((prev) => ({
-                                    ...prev,
-                                    focalLength: event.target.value,
-                                }))
+                                updateMetadataField("focalLength", event.target.value)
                             }
                         />
                         <Input
@@ -446,7 +609,7 @@ export function PhotographyManager({
                             placeholder="f/2.8"
                             value={form.aperture}
                             onChange={(event) =>
-                                setForm((prev) => ({...prev, aperture: event.target.value}))
+                                updateMetadataField("aperture", event.target.value)
                             }
                         />
                         <Input
@@ -454,10 +617,7 @@ export function PhotographyManager({
                             placeholder="1/800s"
                             value={form.shutterSpeed}
                             onChange={(event) =>
-                                setForm((prev) => ({
-                                    ...prev,
-                                    shutterSpeed: event.target.value,
-                                }))
+                                updateMetadataField("shutterSpeed", event.target.value)
                             }
                         />
                         <Input
@@ -465,7 +625,7 @@ export function PhotographyManager({
                             placeholder="100"
                             value={form.iso}
                             onChange={(event) =>
-                                setForm((prev) => ({...prev, iso: event.target.value}))
+                                updateMetadataField("iso", event.target.value)
                             }
                         />
                     </div>
@@ -496,6 +656,7 @@ export function PhotographyManager({
                 open={deletingPhoto !== null}
                 onClose={() => setDeletingPhoto(null)}
                 onConfirm={confirmDelete}
+                isLoading={isDeleting}
                 title="Delete photograph?"
                 description={`Are you sure you want to permanently delete "${deletingPhoto?.title}"?`}
                 confirmLabel="Delete photograph"

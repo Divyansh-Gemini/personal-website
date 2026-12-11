@@ -1,4 +1,3 @@
-import Image from "next/image";
 import Link from "next/link";
 import {
     ApertureIcon,
@@ -13,6 +12,7 @@ import {
 } from "@phosphor-icons/react/ssr";
 import type {Icon} from "@phosphor-icons/react";
 import {Container} from "@/components/ui/container";
+import {ShimmerImage} from "@/components/ui/shimmer-image";
 import {formatCaptureDate} from "@/lib/formatters";
 import type {Photo} from "@/types/portfolio";
 
@@ -86,15 +86,16 @@ export function PhotoDetailView({photo}: PhotoDetailViewProps) {
 
                 {/* Large photograph frame */}
                 <div
-                    className="flex items-center justify-center overflow-hidden rounded-[var(--radius-2xl)] border border-border-default bg-surface-photo-band p-3 shadow-[var(--shadow-md)] sm:p-6">
-                    <Image
+                    className="relative h-[52vh] w-full overflow-hidden rounded-[var(--radius-2xl)] border border-border-default bg-surface-photo-band shadow-[var(--shadow-md)] sm:h-[64vh] lg:h-[70vh]">
+                    <ShimmerImage
                         src={photo.imageUrl}
                         alt={photo.title}
-                        width={photo.width}
-                        height={photo.height}
+                        fill
                         priority
+                        quality={95}
                         sizes="(max-width: 1024px) 94vw, 960px"
-                        className="max-h-[74vh] w-auto max-w-full rounded-[var(--radius-lg)] object-contain"
+                        shimmerTone="dark"
+                        className="object-contain p-3 sm:p-6"
                     />
                 </div>
 

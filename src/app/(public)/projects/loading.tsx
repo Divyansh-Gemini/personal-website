@@ -15,7 +15,7 @@ export default function ProjectsLoading() {
                             key={index}
                             className="overflow-hidden rounded-[var(--radius-xl)] border border-border-subtle bg-surface-page"
                         >
-                            <Skeleton className="aspect-[16/10] w-full rounded-none"/>
+                            <Skeleton className="aspect-[2/1] w-full rounded-none"/>
                             <div className="space-y-3 p-5">
                                 <Skeleton className="h-5 w-1/2"/>
                                 <Skeleton className="h-3.5 w-full"/>

@@ -1,6 +1,7 @@
-import Image from "next/image";
 import Link from "next/link";
+import {ShimmerImage} from "@/components/ui/shimmer-image";
 import {cn} from "@/lib/cn";
+import {formatYear} from "@/lib/formatters";
 import type {Photo} from "@/types/portfolio";
 
 interface PhotoGridProps {
@@ -43,11 +44,13 @@ export function PhotoGrid({photos, variant}: PhotoGridProps) {
                                 spanClass,
                             )}
                         >
-                            <Image
+                            <ShimmerImage
                                 src={photo.thumbnailUrl ?? photo.imageUrl}
                                 alt={photo.title}
                                 fill
+                                quality={85}
                                 sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 320px"
+                                shimmerTone="dark"
                                 className="object-cover transition-transform duration-300 group-hover:scale-[1.03]"
                             />
                             <span
@@ -64,7 +67,7 @@ export function PhotoGrid({photos, variant}: PhotoGridProps) {
     }
 
     return (
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
             {photos.map((photo) => (
                 <Link
                     key={photo.id}
@@ -72,11 +75,13 @@ export function PhotoGrid({photos, variant}: PhotoGridProps) {
                     className="group flex flex-col overflow-hidden rounded-[var(--radius-xl)] border border-border-default bg-surface-page transition-all duration-200 hover:border-border-strong hover:shadow-[var(--shadow-sm)]"
                 >
                     <div className="relative aspect-[4/3] w-full overflow-hidden bg-surface-photo-card">
-                        <Image
+                        <ShimmerImage
                             src={photo.thumbnailUrl ?? photo.imageUrl}
                             alt={photo.title}
                             fill
-                            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                            quality={85}
+                            sizes="(max-width: 640px) 100vw, (max-width: 768px) 50vw, (max-width: 1024px) 33vw, 25vw"
+                            shimmerTone="dark"
                             className="object-cover transition-transform duration-300 group-hover:scale-[1.03]"
                         />
                     </div>
@@ -86,9 +91,16 @@ export function PhotoGrid({photos, variant}: PhotoGridProps) {
                             {photo.title}
                         </h2>
 
-                        {(photo.location || photo.camera) && (
+                        {(photo.location || photo.captureDate) && (
                             <p className="truncate text-xs text-ink-muted">
-                                {[photo.location, photo.camera].filter(Boolean).join(" · ")}
+                                {[
+                                    photo.location,
+                                    photo.captureDate
+                                        ? formatYear(photo.captureDate)
+                                        : null,
+                                ]
+                                    .filter(Boolean)
+                                    .join(" · ")}
                             </p>
                         )}
                     </div>

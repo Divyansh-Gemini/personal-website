@@ -8,6 +8,8 @@ import {ContactSection} from "@/components/portfolio/contact-section";
 import {getHomepageData} from "@/lib/data/portfolio";
 import type {SectionKey} from "@/types/portfolio";
 
+export const revalidate = 60;
+
 const POST_HERO_SECTION_ORDER: Exclude<SectionKey, "hero">[] = [
     "experience",
     "education",

@@ -1,15 +1,42 @@
-import Image from "next/image";
+import {ShimmerImage} from "@/components/ui/shimmer-image";
 import {cn} from "@/lib/cn";
 import {getInitials} from "@/lib/formatters";
 
 type LogoAvatarSize = "xs" | "sm" | "md" | "lg";
 type LogoAvatarShape = "rounded" | "circle";
 
-const SIZE_CONFIG: Record<LogoAvatarSize, { box: string; px: number; text: string }> = {
-    xs: {box: "h-5 w-5", px: 20, text: "text-[9px]"},
-    sm: {box: "h-8 w-8", px: 32, text: "text-[11px]"},
-    md: {box: "h-12 w-12", px: 48, text: "text-xs"},
-    lg: {box: "h-14 w-14", px: 56, text: "text-sm"},
+const SIZE_CONFIG: Record<
+    LogoAvatarSize,
+    { box: string; px: number; text: string; rounded: string; padding: string }
+> = {
+    xs: {
+        box: "h-6 w-6",
+        px: 24,
+        text: "text-[9px]",
+        rounded: "rounded-[var(--radius-sm)]",
+        padding: "p-0.5",
+    },
+    sm: {
+        box: "h-8 w-8",
+        px: 32,
+        text: "text-[11px]",
+        rounded: "rounded-[var(--radius-md)]",
+        padding: "p-1",
+    },
+    md: {
+        box: "h-12 w-12",
+        px: 48,
+        text: "text-xs",
+        rounded: "rounded-[var(--radius-lg)]",
+        padding: "p-1",
+    },
+    lg: {
+        box: "h-14 w-14",
+        px: 56,
+        text: "text-sm",
+        rounded: "rounded-[var(--radius-xl)]",
+        padding: "p-1.5",
+    },
 };
 
 interface LogoAvatarProps {
@@ -21,6 +48,13 @@ interface LogoAvatarProps {
     className?: string;
 }
 
+function isSvgSource(src: string): boolean {
+    return (
+        src.startsWith("data:image/svg+xml") ||
+        /\.svg(?:$|[?#])/i.test(src)
+    );
+}
+
 export function LogoAvatar({
                                src,
                                alt,
@@ -29,28 +63,28 @@ export function LogoAvatar({
                                shape = "rounded",
                                className,
                            }: LogoAvatarProps) {
-    const {box, px, text} = SIZE_CONFIG[size];
-    const radiusClass =
-        shape === "circle" ? "rounded-full" : "rounded-[var(--radius-lg)]";
+    const {box, px, text, rounded, padding} = SIZE_CONFIG[size];
+    const radiusClass = shape === "circle" ? "rounded-full" : rounded;
 
     if (src) {
         return (
             <span
                 className={cn(
-                    "relative inline-flex shrink-0 items-center justify-center overflow-hidden border border-border-subtle bg-surface-elevated",
+                    "relative inline-flex shrink-0 items-center justify-center overflow-hidden border border-border-logo bg-surface-logo shadow-[var(--shadow-xs)]",
                     box,
                     radiusClass,
                     className,
                 )}
             >
-        <Image
-            src={src}
-            alt={alt}
-            width={px}
-            height={px}
-            className="h-full w-full object-contain p-0.5"
-        />
-      </span>
+                <ShimmerImage
+                    src={src}
+                    alt={alt}
+                    width={px}
+                    height={px}
+                    unoptimized={isSvgSource(src)}
+                    className={cn("h-full w-full object-contain", padding)}
+                />
+            </span>
         );
     }
 
@@ -65,7 +99,7 @@ export function LogoAvatar({
                 className,
             )}
         >
-      {getInitials(fallbackLabel)}
-    </span>
+            {getInitials(fallbackLabel)}
+        </span>
     );
 }

@@ -25,8 +25,14 @@ import {
     Textarea,
     VisibilityToggle,
 } from "@/components/ui";
+import {
+    deleteExperienceAction,
+    saveExperienceAction,
+    toggleExperienceVisibilityAction,
+} from "@/lib/actions/admin";
 import {cn} from "@/lib/cn";
 import {formatMonthYear} from "@/lib/formatters";
+import {usePendingUploads} from "@/lib/media/use-pending-uploads";
 import type {ExperienceEntry} from "@/types/portfolio";
 
 interface ExperienceFormState {
@@ -77,9 +83,13 @@ export function ExperienceManager({
     const [editingId, setEditingId] = useState<string | null>(null);
     const [form, setForm] = useState<ExperienceFormState>(EMPTY_FORM);
     const [errors, setErrors] = useState<ExperienceFormErrors>({});
+    const [submitError, setSubmitError] = useState<string | null>(null);
+    const [isSaving, setIsSaving] = useState(false);
     const [deletingEntry, setDeletingEntry] = useState<ExperienceEntry | null>(
         null,
     );
+    const [isDeleting, setIsDeleting] = useState(false);
+    const pendingLogo = usePendingUploads();
 
     // Strictly enforce start_date DESC chronological ordering (no manual sort_order).
     const sortedEntries = useMemo(
@@ -88,14 +98,22 @@ export function ExperienceManager({
         [entries],
     );
 
+    function closeDialog() {
+        pendingLogo.discardAll();
+        setDialogOpen(false);
+    }
+
     function openCreateDialog() {
+        pendingLogo.discardAll();
         setEditingId(null);
         setForm(EMPTY_FORM);
         setErrors({});
+        setSubmitError(null);
         setDialogOpen(true);
     }
 
     function openEditDialog(entry: ExperienceEntry) {
+        pendingLogo.discardAll();
         setEditingId(entry.id);
         setForm({
             companyName: entry.companyName,
@@ -108,11 +126,13 @@ export function ExperienceManager({
             isVisible: entry.isVisible,
         });
         setErrors({});
+        setSubmitError(null);
         setDialogOpen(true);
     }
 
-    function handleSave(event: FormEvent<HTMLFormElement>) {
+    async function handleSave(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
+        if (isSaving) return;
 
         const nextErrors: ExperienceFormErrors = {};
         if (!form.companyName.trim()) {
@@ -140,41 +160,73 @@ export function ExperienceManager({
             return;
         }
 
-        const record: ExperienceEntry = {
-            id: editingId ?? `exp-${Date.now()}`,
-            companyName: form.companyName.trim(),
-            companyLogoUrl: form.companyLogoUrl,
-            role: form.role.trim(),
-            startDate: toIsoDate(form.startDate),
-            endDate: form.isCurrent ? null : toIsoDate(form.endDate),
-            isCurrent: form.isCurrent,
-            description: form.description.trim() || null,
-            isVisible: form.isVisible,
-        };
+        setIsSaving(true);
+        setSubmitError(null);
 
-        if (editingId) {
-            setEntries((prev) =>
-                prev.map((item) => (item.id === editingId ? record : item)),
-            );
-        } else {
-            setEntries((prev) => [record, ...prev]);
+        try {
+            const result = await saveExperienceAction({
+                id: editingId,
+                companyName: form.companyName.trim(),
+                companyLogoUrl: form.companyLogoUrl,
+                role: form.role.trim(),
+                startDate: toIsoDate(form.startDate),
+                endDate: form.isCurrent ? null : toIsoDate(form.endDate),
+                isCurrent: form.isCurrent,
+                description: form.description.trim() || null,
+                isVisible: form.isVisible,
+            });
+
+            if (!result.ok) {
+                if (result.fieldErrors) {
+                    setErrors(result.fieldErrors);
+                }
+                setSubmitError(result.error);
+                return;
+            }
+
+            const savedRecord = result.data;
+            if (editingId) {
+                setEntries((prev) =>
+                    prev.map((item) => (item.id === editingId ? savedRecord : item)),
+                );
+            } else {
+                setEntries((prev) => [savedRecord, ...prev]);
+            }
+
+            pendingLogo.commitSaved(savedRecord.companyLogoUrl);
+            setDialogOpen(false);
+        } finally {
+            setIsSaving(false);
         }
-
-        setDialogOpen(false);
     }
 
-    function handleToggleVisibility(entry: ExperienceEntry, nextVisible: boolean) {
+    async function handleToggleVisibility(entry: ExperienceEntry, nextVisible: boolean) {
+        const previous = entries;
         setEntries((prev) =>
             prev.map((item) =>
                 item.id === entry.id ? {...item, isVisible: nextVisible} : item,
             ),
         );
+
+        const result = await toggleExperienceVisibilityAction(entry.id, nextVisible);
+        if (!result.ok) {
+            setEntries(previous);
+        }
     }
 
-    function confirmDelete() {
-        if (!deletingEntry) return;
-        setEntries((prev) => prev.filter((item) => item.id !== deletingEntry.id));
-        setDeletingEntry(null);
+    async function confirmDelete() {
+        if (!deletingEntry || isDeleting) return;
+        setIsDeleting(true);
+        try {
+            const targetId = deletingEntry.id;
+            const result = await deleteExperienceAction(targetId);
+            if (result.ok) {
+                setEntries((prev) => prev.filter((item) => item.id !== targetId));
+                setDeletingEntry(null);
+            }
+        } finally {
+            setIsDeleting(false);
+        }
     }
 
     return (
@@ -291,14 +343,20 @@ export function ExperienceManager({
             {/* Create / Edit Dialog */}
             <Dialog
                 open={dialogOpen}
-                onClose={() => setDialogOpen(false)}
+                onClose={closeDialog}
                 title={editingId ? "Edit experience" : "Add experience"}
                 footer={
                     <>
+                        {submitError && (
+                            <p role="alert" className="mr-auto text-xs text-status-error-ink">
+                                {submitError}
+                            </p>
+                        )}
                         <Button
                             variant="outline"
                             size="sm"
-                            onClick={() => setDialogOpen(false)}
+                            disabled={isSaving}
+                            onClick={closeDialog}
                         >
                             Cancel
                         </Button>
@@ -307,8 +365,13 @@ export function ExperienceManager({
                             form="experience-editor-form"
                             variant="primary"
                             size="sm"
+                            isLoading={isSaving}
                         >
-                            {editingId ? "Save changes" : "Create experience"}
+                            {isSaving
+                                ? "Saving..."
+                                : editingId
+                                    ? "Save changes"
+                                    : "Create experience"}
                         </Button>
                     </>
                 }
@@ -410,10 +473,12 @@ export function ExperienceManager({
 
                     <ImageUploadField
                         label="Company logo"
+                        uploadCategory="company-logos"
                         value={form.companyLogoUrl}
                         onChange={(url) =>
                             setForm((prev) => ({...prev, companyLogoUrl: url}))
                         }
+                        pendingUploads={pendingLogo}
                         aspectClassName="h-20 w-20"
                         previewObjectFit="contain"
                     />
@@ -424,6 +489,7 @@ export function ExperienceManager({
                 open={deletingEntry !== null}
                 onClose={() => setDeletingEntry(null)}
                 onConfirm={confirmDelete}
+                isLoading={isDeleting}
                 title="Delete experience entry?"
                 description={`Are you sure you want to delete "${deletingEntry?.role}" at ${deletingEntry?.companyName}? This action cannot be undone.`}
                 confirmLabel="Delete experience"

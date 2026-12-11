@@ -101,6 +101,46 @@ function formatDateDisplay(value: string): string {
     return `${parsed.day} ${MONTHS_SHORT[parsed.month]} ${parsed.year}`;
 }
 
+type ParsedPartialDate =
+    | { precision: "year"; year: number }
+    | { precision: "month"; year: number; month: number }
+    | { precision: "day"; year: number; month: number; day: number };
+
+function parsePartialDateValue(value: string): ParsedPartialDate | null {
+    const trimmed = value.trim();
+    if (!trimmed) return null;
+
+    const full = parseDateValue(trimmed);
+    if (full) {
+        return {precision: "day", ...full};
+    }
+
+    const month = parseMonthValue(trimmed);
+    if (month) {
+        return {precision: "month", ...month};
+    }
+
+    const yearMatch = /^(\d{4})$/.exec(trimmed);
+    if (yearMatch) {
+        const year = Number(yearMatch[1]);
+        if (year >= 1000 && year <= 9999) {
+            return {precision: "year", year};
+        }
+    }
+
+    return null;
+}
+
+function formatPartialDateDisplay(value: string): string {
+    const parsed = parsePartialDateValue(value);
+    if (!parsed) return "";
+    if (parsed.precision === "year") return String(parsed.year);
+    if (parsed.precision === "month") {
+        return `${MONTHS_SHORT[parsed.month]} ${parsed.year}`;
+    }
+    return `${parsed.day} ${MONTHS_SHORT[parsed.month]} ${parsed.year}`;
+}
+
 function getDecadeStart(year: number): number {
     return Math.floor(year / 12) * 12;
 }
@@ -217,8 +257,15 @@ function PickerShell({
         window.addEventListener("scroll", updatePosition, true);
         window.addEventListener("resize", updatePosition);
 
+        let resizeObserver: ResizeObserver | null = null;
+        if (typeof ResizeObserver !== "undefined" && popoverRef.current) {
+            resizeObserver = new ResizeObserver(updatePosition);
+            resizeObserver.observe(popoverRef.current);
+        }
+
         return () => {
             window.cancelAnimationFrame(rafId);
+            resizeObserver?.disconnect();
             window.removeEventListener("mousedown", handlePointerDown);
             window.removeEventListener("keydown", handleKeyDown, true);
             window.removeEventListener("scroll", updatePosition, true);
@@ -914,6 +961,429 @@ export function DatePicker({
             disabled={disabled}
             clearable={!required}
             displayValue={formatDateDisplay(value)}
+            placeholder={placeholder}
+            open={open}
+            onOpenChange={handleOpenChange}
+            onClear={() => onChange("")}
+            containerClassName={containerClassName}
+            popoverAriaLabel={`Choose ${label ?? "date"}`}
+            popoverContent={popoverContent}
+        />
+    );
+}
+
+/* ============================================================================
+   PartialDatePicker — Flexible YYYY / YYYY-MM / YYYY-MM-DD selection
+   ============================================================================ */
+
+export interface PartialDatePickerProps {
+    id?: string;
+    label?: string;
+    value: string;
+    onChange: (value: string) => void;
+    placeholder?: string;
+    helperText?: string;
+    error?: string;
+    required?: boolean;
+    disabled?: boolean;
+    containerClassName?: string;
+}
+
+type PartialPickerView = "years" | "months" | "days";
+
+export function PartialDatePicker({
+                                      id,
+                                      label,
+                                      value,
+                                      onChange,
+                                      placeholder = "Year, month, or date",
+                                      helperText,
+                                      error,
+                                      required = false,
+                                      disabled = false,
+                                      containerClassName,
+                                  }: PartialDatePickerProps) {
+    const now = new Date();
+    const todayYear = now.getFullYear();
+    const todayMonth = now.getMonth();
+    const todayDay = now.getDate();
+
+    const parsed = useMemo(() => parsePartialDateValue(value), [value]);
+    const [open, setOpen] = useState(false);
+    const [view, setView] = useState<PartialPickerView>("days");
+    const [viewYear, setViewYear] = useState<number>(parsed?.year ?? todayYear);
+    const [viewMonth, setViewMonth] = useState<number>(
+        parsed && parsed.precision !== "year" ? parsed.month : todayMonth,
+    );
+    const [decadeStart, setDecadeStart] = useState<number>(
+        getDecadeStart(parsed?.year ?? todayYear),
+    );
+
+    function handleOpenChange(nextOpen: boolean) {
+        if (nextOpen) {
+            const targetYear = parsed?.year ?? todayYear;
+            const targetMonth =
+                parsed && parsed.precision !== "year" ? parsed.month : todayMonth;
+            setView(
+                parsed?.precision === "year"
+                    ? "years"
+                    : parsed?.precision === "month"
+                        ? "months"
+                        : "days",
+            );
+            setViewYear(targetYear);
+            setViewMonth(targetMonth);
+            setDecadeStart(getDecadeStart(targetYear));
+        }
+        setOpen(nextOpen);
+    }
+
+    function switchView(nextView: PartialPickerView) {
+        if (nextView === "years") {
+            setDecadeStart(getDecadeStart(viewYear));
+        }
+        setView(nextView);
+    }
+
+    function selectYear(year: number) {
+        onChange(String(year));
+        setViewYear(year);
+        setView("months");
+    }
+
+    function selectMonth(year: number, monthIndex: number) {
+        onChange(`${year}-${pad2(monthIndex + 1)}`);
+        setViewYear(year);
+        setViewMonth(monthIndex);
+        setView("days");
+    }
+
+    function selectDay(year: number, monthIndex: number, day: number) {
+        onChange(`${year}-${pad2(monthIndex + 1)}-${pad2(day)}`);
+        setOpen(false);
+    }
+
+    function stepBackward() {
+        if (view === "days") {
+            if (viewMonth === 0) {
+                setViewYear((y) => y - 1);
+                setViewMonth(11);
+            } else {
+                setViewMonth((m) => m - 1);
+            }
+        } else if (view === "months") {
+            setViewYear((y) => y - 1);
+        } else {
+            setDecadeStart((d) => d - 12);
+        }
+    }
+
+    function stepForward() {
+        if (view === "days") {
+            if (viewMonth === 11) {
+                setViewYear((y) => y + 1);
+                setViewMonth(0);
+            } else {
+                setViewMonth((m) => m + 1);
+            }
+        } else if (view === "months") {
+            setViewYear((y) => y + 1);
+        } else {
+            setDecadeStart((d) => d + 12);
+        }
+    }
+
+    const cells = useMemo(
+        () => buildCalendarGrid(viewYear, viewMonth),
+        [viewYear, viewMonth],
+    );
+    const years = Array.from({length: 12}, (_, idx) => decadeStart + idx);
+
+    const viewTabs: Array<{
+        key: PartialPickerView;
+        label: string;
+        ariaLabel: string;
+    }> = [
+        {
+            key: "years",
+            label: parsed ? String(parsed.year) : "Year",
+            ariaLabel: "Select year",
+        },
+        {
+            key: "months",
+            label:
+                parsed && parsed.precision !== "year"
+                    ? MONTHS_SHORT[parsed.month]
+                    : "Month",
+            ariaLabel: "Select month",
+        },
+        {
+            key: "days",
+            label: parsed?.precision === "day" ? String(parsed.day) : "Day",
+            ariaLabel: "Select exact day",
+        },
+    ];
+
+    const popoverContent = (
+        <div className="space-y-3">
+            {/* Step / precision bar: pick Year -> Month -> Day in one open session, or click Done after Year/Month */}
+            <div
+                role="tablist"
+                aria-label="Date level"
+                className="grid grid-cols-3 gap-1 rounded-[var(--radius-md)] border border-border-subtle bg-surface-elevated p-0.5"
+            >
+                {viewTabs.map((tab) => {
+                    const active = view === tab.key;
+                    return (
+                        <button
+                            key={tab.key}
+                            type="button"
+                            role="tab"
+                            aria-selected={active}
+                            aria-label={tab.ariaLabel}
+                            onClick={() => switchView(tab.key)}
+                            className={cn(
+                                "h-7 rounded-[var(--radius-sm)] px-2 text-[11px] font-medium tabular-nums transition-colors cursor-pointer",
+                                active
+                                    ? "bg-surface-inverted text-ink-inverted"
+                                    : "text-ink-secondary hover:text-ink-primary",
+                            )}
+                        >
+                            {tab.label}
+                        </button>
+                    );
+                })}
+            </div>
+
+            {/* Header */}
+            <div className="flex items-center justify-between gap-1">
+                <button
+                    type="button"
+                    onClick={stepBackward}
+                    aria-label="Previous"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-[var(--radius-md)] text-ink-secondary transition-colors hover:bg-surface-subtle hover:text-ink-primary cursor-pointer"
+                >
+                    <CaretLeftIcon size={14} weight="bold" aria-hidden="true"/>
+                </button>
+
+                <div className="flex items-center gap-1">
+                    {view === "days" && (
+                        <>
+                            <button
+                                type="button"
+                                onClick={() => switchView("months")}
+                                className="rounded-[var(--radius-md)] px-2 py-1 text-xs font-semibold text-ink-primary transition-colors hover:bg-surface-subtle cursor-pointer"
+                            >
+                                {MONTHS_LONG[viewMonth]}
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => switchView("years")}
+                                className="rounded-[var(--radius-md)] px-2 py-1 text-xs font-semibold tabular-nums text-ink-primary transition-colors hover:bg-surface-subtle cursor-pointer"
+                            >
+                                {viewYear}
+                            </button>
+                        </>
+                    )}
+
+                    {view === "months" && (
+                        <button
+                            type="button"
+                            onClick={() => switchView("years")}
+                            className="rounded-[var(--radius-md)] px-2.5 py-1 text-xs font-semibold tabular-nums text-ink-primary transition-colors hover:bg-surface-subtle cursor-pointer"
+                        >
+                            {viewYear}
+                        </button>
+                    )}
+
+                    {view === "years" && (
+                        <span className="px-2.5 py-1 text-xs font-semibold tabular-nums text-ink-primary">
+                            {`${decadeStart} – ${decadeStart + 11}`}
+                        </span>
+                    )}
+                </div>
+
+                <button
+                    type="button"
+                    onClick={stepForward}
+                    aria-label="Next"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-[var(--radius-md)] text-ink-secondary transition-colors hover:bg-surface-subtle hover:text-ink-primary cursor-pointer"
+                >
+                    <CaretRightIcon size={14} weight="bold" aria-hidden="true"/>
+                </button>
+            </div>
+
+            {/* Days view */}
+            {view === "days" && (
+                <div className="space-y-1">
+                    <div className="grid grid-cols-7 gap-0.5 text-center">
+                        {WEEKDAYS.map((weekday) => (
+                            <span
+                                key={weekday}
+                                className="py-1 text-[10px] font-semibold text-ink-muted"
+                            >
+                                {weekday}
+                            </span>
+                        ))}
+                    </div>
+
+                    <div className="grid grid-cols-7 gap-0.5">
+                        {cells.map((cell) => {
+                            const isSelected =
+                                parsed?.precision === "day" &&
+                                parsed.year === cell.year &&
+                                parsed.month === cell.month &&
+                                parsed.day === cell.day;
+                            const isToday =
+                                cell.year === todayYear &&
+                                cell.month === todayMonth &&
+                                cell.day === todayDay;
+
+                            return (
+                                <button
+                                    key={`${cell.year}-${cell.month}-${cell.day}`}
+                                    type="button"
+                                    onClick={() => selectDay(cell.year, cell.month, cell.day)}
+                                    className={cn(
+                                        "flex h-8 w-full items-center justify-center rounded-[var(--radius-md)] text-xs tabular-nums transition-colors cursor-pointer",
+                                        isSelected
+                                            ? "bg-surface-inverted font-semibold text-ink-inverted"
+                                            : isToday
+                                                ? "border border-border-strong font-semibold text-ink-primary hover:bg-surface-subtle"
+                                                : cell.inCurrentMonth
+                                                    ? "text-ink-primary hover:bg-surface-subtle"
+                                                    : "text-ink-placeholder hover:bg-surface-subtle hover:text-ink-secondary",
+                                    )}
+                                >
+                                    {cell.day}
+                                </button>
+                            );
+                        })}
+                    </div>
+                </div>
+            )}
+
+            {/* Months view */}
+            {view === "months" && (
+                <div className="grid grid-cols-3 gap-1.5">
+                    {MONTHS_SHORT.map((monthLabel, monthIdx) => {
+                        const isSelected =
+                            parsed !== null &&
+                            parsed.precision !== "year" &&
+                            parsed.year === viewYear &&
+                            parsed.month === monthIdx;
+                        const isCurrent =
+                            viewYear === todayYear && monthIdx === todayMonth;
+
+                        return (
+                            <button
+                                key={monthLabel}
+                                type="button"
+                                onClick={() => selectMonth(viewYear, monthIdx)}
+                                className={cn(
+                                    "h-9 rounded-[var(--radius-md)] text-xs font-medium transition-colors cursor-pointer",
+                                    isSelected
+                                        ? "bg-surface-inverted text-ink-inverted"
+                                        : isCurrent
+                                            ? "border border-border-strong text-ink-primary hover:bg-surface-subtle"
+                                            : "text-ink-secondary hover:bg-surface-subtle hover:text-ink-primary",
+                                )}
+                            >
+                                {monthLabel}
+                            </button>
+                        );
+                    })}
+                </div>
+            )}
+
+            {/* Years view */}
+            {view === "years" && (
+                <div className="grid grid-cols-3 gap-1.5">
+                    {years.map((year) => {
+                        const isSelected = parsed?.year === year;
+                        const isCurrent = year === todayYear;
+
+                        return (
+                            <button
+                                key={year}
+                                type="button"
+                                onClick={() => selectYear(year)}
+                                className={cn(
+                                    "h-9 rounded-[var(--radius-md)] text-xs font-medium tabular-nums transition-colors cursor-pointer",
+                                    isSelected
+                                        ? "bg-surface-inverted text-ink-inverted"
+                                        : isCurrent
+                                            ? "border border-border-strong text-ink-primary hover:bg-surface-subtle"
+                                            : "text-ink-secondary hover:bg-surface-subtle hover:text-ink-primary",
+                                )}
+                            >
+                                {year}
+                            </button>
+                        );
+                    })}
+                </div>
+            )}
+
+            {/* Footer actions */}
+            <div className="flex items-center justify-between gap-2 border-t border-border-subtle pt-2.5">
+                <button
+                    type="button"
+                    onClick={() => {
+                        if (view === "years") {
+                            selectYear(todayYear);
+                        } else if (view === "months") {
+                            selectMonth(todayYear, todayMonth);
+                        } else {
+                            selectDay(todayYear, todayMonth, todayDay);
+                        }
+                    }}
+                    className="rounded-[var(--radius-sm)] px-2 py-1 text-[11px] font-medium text-ink-secondary transition-colors hover:bg-surface-subtle hover:text-ink-primary cursor-pointer"
+                >
+                    {view === "years"
+                        ? "This year"
+                        : view === "months"
+                            ? "This month"
+                            : "Today"}
+                </button>
+
+                <div className="flex items-center gap-1.5">
+                    {!required && value && (
+                        <button
+                            type="button"
+                            onClick={() => {
+                                onChange("");
+                                setOpen(false);
+                            }}
+                            className="rounded-[var(--radius-sm)] px-2 py-1 text-[11px] font-medium text-ink-muted transition-colors hover:bg-surface-subtle hover:text-ink-primary cursor-pointer"
+                        >
+                            Clear
+                        </button>
+                    )}
+
+                    {value && (
+                        <button
+                            type="button"
+                            onClick={() => setOpen(false)}
+                            className="rounded-[var(--radius-sm)] bg-surface-inverted px-2.5 py-1 text-[11px] font-medium text-ink-inverted transition-opacity hover:opacity-90 cursor-pointer"
+                        >
+                            Done
+                        </button>
+                    )}
+                </div>
+            </div>
+        </div>
+    );
+
+    return (
+        <PickerShell
+            id={id}
+            label={label}
+            helperText={helperText}
+            error={error}
+            required={required}
+            disabled={disabled}
+            clearable={!required}
+            displayValue={formatPartialDateDisplay(value)}
             placeholder={placeholder}
             open={open}
             onOpenChange={handleOpenChange}

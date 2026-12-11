@@ -1,6 +1,7 @@
 "use client";
 
 import {useMemo, useState} from "react";
+import {useRouter} from "next/navigation";
 import {
     EnvelopeOpenIcon,
     EnvelopeSimpleIcon,
@@ -15,6 +16,10 @@ import {
     ConfirmDialog,
     EmptyState,
 } from "@/components/ui";
+import {
+    deleteContactMessageAction,
+    setContactMessageReadAction,
+} from "@/lib/actions/admin";
 import {cn} from "@/lib/cn";
 import {formatCaptureDate} from "@/lib/formatters";
 import type {ContactMessage} from "@/types/portfolio";
@@ -32,6 +37,7 @@ export function MessagesManager({
                                 }: {
     initialMessages: ContactMessage[];
 }) {
+    const router = useRouter();
     const [messages, setMessages] = useState<ContactMessage[]>(initialMessages);
     const [filter, setFilter] = useState<MessageFilter>("all");
     const [selectedId, setSelectedId] = useState<string | null>(
@@ -40,6 +46,7 @@ export function MessagesManager({
     const [deletingMessage, setDeletingMessage] = useState<ContactMessage | null>(
         null,
     );
+    const [isDeleting, setIsDeleting] = useState(false);
 
     const sortedMessages = useMemo(
         () =>
@@ -70,32 +77,56 @@ export function MessagesManager({
         [filteredMessages, selectedId],
     );
 
-    function selectMessage(message: ContactMessage) {
+    async function selectMessage(message: ContactMessage) {
         setSelectedId(message.id);
         if (!message.isRead) {
+            const previous = messages;
             setMessages((prev) =>
                 prev.map((item) =>
                     item.id === message.id ? {...item, isRead: true} : item,
                 ),
             );
+            const result = await setContactMessageReadAction(message.id, true);
+            if (!result.ok) {
+                setMessages(previous);
+            } else {
+                router.refresh();
+            }
         }
     }
 
-    function toggleReadState(message: ContactMessage) {
+    async function toggleReadState(message: ContactMessage) {
         const nextRead = !message.isRead;
+        const previous = messages;
         setMessages((prev) =>
             prev.map((item) =>
                 item.id === message.id ? {...item, isRead: nextRead} : item,
             ),
         );
+        const result = await setContactMessageReadAction(message.id, nextRead);
+        if (!result.ok) {
+            setMessages(previous);
+        } else {
+            router.refresh();
+        }
     }
 
-    function confirmDelete() {
-        if (!deletingMessage) return;
-        setMessages((prev) =>
-            prev.filter((item) => item.id !== deletingMessage.id),
-        );
-        setDeletingMessage(null);
+    async function confirmDelete() {
+        if (!deletingMessage || isDeleting) return;
+        setIsDeleting(true);
+        try {
+            const targetId = deletingMessage.id;
+            const result = await deleteContactMessageAction(targetId);
+            if (result.ok) {
+                setMessages((prev) =>
+                    prev.filter((item) => item.id !== targetId),
+                );
+                setDeletingMessage(null);
+                router.refresh();
+            }
+        } finally {
+            setIsDeleting(false);
+        }
     }
 
     return (
@@ -283,6 +314,7 @@ export function MessagesManager({
                 open={deletingMessage !== null}
                 onClose={() => setDeletingMessage(null)}
                 onConfirm={confirmDelete}
+                isLoading={isDeleting}
                 title="Delete contact message?"
                 description={`Permanently delete the message from "${deletingMessage?.name}"? This cannot be undone.`}
                 confirmLabel="Delete message"

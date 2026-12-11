@@ -1,8 +1,10 @@
 "use client";
 
 import {useCallback, useEffect, useRef, useState, type FormEvent} from "react";
+import {useRouter} from "next/navigation";
 import {
     CheckIcon,
+    CircleNotchIcon,
     FloppyDiskIcon,
     PlusIcon,
     TrashIcon,
@@ -19,6 +21,7 @@ import {
     Textarea,
     useDragReorder,
 } from "@/components/ui";
+import {saveSiteSettingsAction} from "@/lib/actions/admin";
 import {cn} from "@/lib/cn";
 import type {SiteSettings, SocialLink, SocialPlatform} from "@/types/portfolio";
 
@@ -50,8 +53,11 @@ export function SettingsManager({
                                 }: {
     initialSettings: SiteSettings;
 }) {
+    const router = useRouter();
     const [settings, setSettings] = useState<SiteSettings>(initialSettings);
     const [errors, setErrors] = useState<SettingsErrors>({});
+    const [submitError, setSubmitError] = useState<string | null>(null);
+    const [isSaving, setIsSaving] = useState(false);
     const [saved, setSaved] = useState(false);
     const [deletingSocial, setDeletingSocial] = useState<SocialLink | null>(null);
     const savedTimerRef = useRef<number | null>(null);
@@ -140,8 +146,9 @@ export function SettingsManager({
         setDeletingSocial(null);
     }
 
-    function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    async function handleSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
+        if (isSaving) return;
 
         const nextErrors: SettingsErrors = {};
         const socialErrors: Record<string, string> = {};
@@ -178,11 +185,34 @@ export function SettingsManager({
         }
 
         setErrors({});
-        setSaved(true);
-        if (savedTimerRef.current !== null) {
-            window.clearTimeout(savedTimerRef.current);
+        setSubmitError(null);
+        setIsSaving(true);
+
+        try {
+            const result = await saveSiteSettingsAction({
+                name: settings.name,
+                professionalTitle: settings.professionalTitle,
+                email: settings.email,
+                copyrightText: settings.copyrightText,
+                siteDescription: settings.siteDescription,
+                socialLinks: settings.socialLinks,
+            });
+
+            if (!result.ok) {
+                setSubmitError(result.error);
+                return;
+            }
+
+            setSettings(result.data);
+            setSaved(true);
+            router.refresh();
+            if (savedTimerRef.current !== null) {
+                window.clearTimeout(savedTimerRef.current);
+            }
+            savedTimerRef.current = window.setTimeout(() => setSaved(false), 2000);
+        } finally {
+            setIsSaving(false);
         }
-        savedTimerRef.current = window.setTimeout(() => setSaved(false), 2000);
     }
 
     return (
@@ -220,25 +250,15 @@ export function SettingsManager({
                             error={errors.email}
                         />
                         <Input
-                            label="Resume URL"
-                            type="url"
-                            placeholder="https://..."
-                            value={settings.resumeUrl ?? ""}
+                            label="Copyright text"
+                            required
+                            value={settings.copyrightText}
                             onChange={(event) =>
-                                updateField("resumeUrl", event.target.value || null)
+                                updateField("copyrightText", event.target.value)
                             }
+                            error={errors.copyrightText}
                         />
                     </div>
-
-                    <Input
-                        label="Copyright text"
-                        required
-                        value={settings.copyrightText}
-                        onChange={(event) =>
-                            updateField("copyrightText", event.target.value)
-                        }
-                        error={errors.copyrightText}
-                    />
 
                     <Textarea
                         label="Site meta description"
@@ -395,9 +415,29 @@ export function SettingsManager({
                 </CardContent>
             </Card>
 
-            <div className="flex justify-end">
-                <Button type="submit" variant="primary" size="md">
-                    {saved ? (
+            <div className="flex items-center justify-end gap-3">
+                {submitError && (
+                    <p role="alert" className="text-xs text-status-error-ink">
+                        {submitError}
+                    </p>
+                )}
+                <Button
+                    type="submit"
+                    variant="primary"
+                    size="md"
+                    isLoading={isSaving}
+                >
+                    {isSaving ? (
+                        <>
+                            <CircleNotchIcon
+                                size={16}
+                                weight="bold"
+                                aria-hidden="true"
+                                className="animate-spin"
+                            />
+                            <span>Saving...</span>
+                        </>
+                    ) : saved ? (
                         <>
                             <CheckIcon size={16} weight="bold" aria-hidden="true"/>
                             <span>Saved</span>

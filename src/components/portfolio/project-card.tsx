@@ -1,7 +1,7 @@
-import Image from "next/image";
 import {ArrowUpRightIcon} from "@phosphor-icons/react/ssr";
 import {Card} from "@/components/ui/card";
 import {ExternalLinkButton} from "@/components/ui/button";
+import {ShimmerImage} from "@/components/ui/shimmer-image";
 import type {Project} from "@/types/portfolio";
 
 interface ProjectCardProps {
@@ -16,9 +16,9 @@ export function ProjectCard({project}: ProjectCardProps) {
         >
             {/* Cover image or dot-grid placeholder */}
             <div
-                className="relative aspect-[16/10] w-full overflow-hidden border-b border-border-subtle bg-surface-elevated">
+                className="relative aspect-[2/1] w-full overflow-hidden border-b border-border-subtle bg-surface-elevated">
                 {project.coverImageUrl ? (
-                    <Image
+                    <ShimmerImage
                         src={project.coverImageUrl}
                         alt={project.coverImageAlt || `${project.name} cover preview`}
                         fill

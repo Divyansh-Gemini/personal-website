@@ -24,8 +24,14 @@ import {
     Textarea,
     VisibilityToggle,
 } from "@/components/ui";
+import {
+    deleteEducationAction,
+    saveEducationAction,
+    toggleEducationVisibilityAction,
+} from "@/lib/actions/admin";
 import {cn} from "@/lib/cn";
 import {formatYear} from "@/lib/formatters";
+import {usePendingUploads} from "@/lib/media/use-pending-uploads";
 import type {EducationEntry} from "@/types/portfolio";
 
 interface EducationFormState {
@@ -78,9 +84,13 @@ export function EducationManager({
     const [editingId, setEditingId] = useState<string | null>(null);
     const [form, setForm] = useState<EducationFormState>(EMPTY_FORM);
     const [errors, setErrors] = useState<EducationFormErrors>({});
+    const [submitError, setSubmitError] = useState<string | null>(null);
+    const [isSaving, setIsSaving] = useState(false);
     const [deletingEntry, setDeletingEntry] = useState<EducationEntry | null>(
         null,
     );
+    const [isDeleting, setIsDeleting] = useState(false);
+    const pendingLogo = usePendingUploads();
 
     // Strictly enforce start_date DESC chronological ordering (no manual sort_order).
     const sortedEntries = useMemo(
@@ -89,14 +99,22 @@ export function EducationManager({
         [entries],
     );
 
+    function closeDialog() {
+        pendingLogo.discardAll();
+        setDialogOpen(false);
+    }
+
     function openCreateDialog() {
+        pendingLogo.discardAll();
         setEditingId(null);
         setForm(EMPTY_FORM);
         setErrors({});
+        setSubmitError(null);
         setDialogOpen(true);
     }
 
     function openEditDialog(entry: EducationEntry) {
+        pendingLogo.discardAll();
         setEditingId(entry.id);
         setForm({
             institutionName: entry.institutionName,
@@ -110,11 +128,13 @@ export function EducationManager({
             isVisible: entry.isVisible,
         });
         setErrors({});
+        setSubmitError(null);
         setDialogOpen(true);
     }
 
-    function handleSave(event: FormEvent<HTMLFormElement>) {
+    async function handleSave(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
+        if (isSaving) return;
 
         const nextErrors: EducationFormErrors = {};
         if (!form.institutionName.trim()) {
@@ -135,42 +155,74 @@ export function EducationManager({
             return;
         }
 
-        const record: EducationEntry = {
-            id: editingId ?? `edu-${Date.now()}`,
-            institutionName: form.institutionName.trim(),
-            institutionLogoUrl: form.institutionLogoUrl,
-            degree: form.degree.trim(),
-            field: form.field.trim() || null,
-            startDate: toIsoDate(form.startDate),
-            endDate: form.endDate ? toIsoDate(form.endDate) : null,
-            cgpa: form.cgpa.trim() || null,
-            description: form.description.trim() || null,
-            isVisible: form.isVisible,
-        };
+        setIsSaving(true);
+        setSubmitError(null);
 
-        if (editingId) {
-            setEntries((prev) =>
-                prev.map((item) => (item.id === editingId ? record : item)),
-            );
-        } else {
-            setEntries((prev) => [record, ...prev]);
+        try {
+            const result = await saveEducationAction({
+                id: editingId,
+                institutionName: form.institutionName.trim(),
+                institutionLogoUrl: form.institutionLogoUrl,
+                degree: form.degree.trim(),
+                field: form.field.trim() || null,
+                startDate: toIsoDate(form.startDate),
+                endDate: form.endDate ? toIsoDate(form.endDate) : null,
+                cgpa: form.cgpa.trim() || null,
+                description: form.description.trim() || null,
+                isVisible: form.isVisible,
+            });
+
+            if (!result.ok) {
+                if (result.fieldErrors) {
+                    setErrors(result.fieldErrors);
+                }
+                setSubmitError(result.error);
+                return;
+            }
+
+            const savedRecord = result.data;
+            if (editingId) {
+                setEntries((prev) =>
+                    prev.map((item) => (item.id === editingId ? savedRecord : item)),
+                );
+            } else {
+                setEntries((prev) => [savedRecord, ...prev]);
+            }
+
+            pendingLogo.commitSaved(savedRecord.institutionLogoUrl);
+            setDialogOpen(false);
+        } finally {
+            setIsSaving(false);
         }
-
-        setDialogOpen(false);
     }
 
-    function handleToggleVisibility(entry: EducationEntry, nextVisible: boolean) {
+    async function handleToggleVisibility(entry: EducationEntry, nextVisible: boolean) {
+        const previous = entries;
         setEntries((prev) =>
             prev.map((item) =>
                 item.id === entry.id ? {...item, isVisible: nextVisible} : item,
             ),
         );
+
+        const result = await toggleEducationVisibilityAction(entry.id, nextVisible);
+        if (!result.ok) {
+            setEntries(previous);
+        }
     }
 
-    function confirmDelete() {
-        if (!deletingEntry) return;
-        setEntries((prev) => prev.filter((item) => item.id !== deletingEntry.id));
-        setDeletingEntry(null);
+    async function confirmDelete() {
+        if (!deletingEntry || isDeleting) return;
+        setIsDeleting(true);
+        try {
+            const targetId = deletingEntry.id;
+            const result = await deleteEducationAction(targetId);
+            if (result.ok) {
+                setEntries((prev) => prev.filter((item) => item.id !== targetId));
+                setDeletingEntry(null);
+            }
+        } finally {
+            setIsDeleting(false);
+        }
     }
 
     return (
@@ -279,14 +331,20 @@ export function EducationManager({
 
             <Dialog
                 open={dialogOpen}
-                onClose={() => setDialogOpen(false)}
+                onClose={closeDialog}
                 title={editingId ? "Edit education entry" : "Add education entry"}
                 footer={
                     <>
+                        {submitError && (
+                            <p role="alert" className="mr-auto text-xs text-status-error-ink">
+                                {submitError}
+                            </p>
+                        )}
                         <Button
                             variant="outline"
                             size="sm"
-                            onClick={() => setDialogOpen(false)}
+                            disabled={isSaving}
+                            onClick={closeDialog}
                         >
                             Cancel
                         </Button>
@@ -295,8 +353,13 @@ export function EducationManager({
                             form="education-editor-form"
                             variant="primary"
                             size="sm"
+                            isLoading={isSaving}
                         >
-                            {editingId ? "Save changes" : "Create education"}
+                            {isSaving
+                                ? "Saving..."
+                                : editingId
+                                    ? "Save changes"
+                                    : "Create education"}
                         </Button>
                     </>
                 }
@@ -396,10 +459,12 @@ export function EducationManager({
 
                     <ImageUploadField
                         label="Institution logo"
+                        uploadCategory="education-logos"
                         value={form.institutionLogoUrl}
                         onChange={(url) =>
                             setForm((prev) => ({...prev, institutionLogoUrl: url}))
                         }
+                        pendingUploads={pendingLogo}
                         aspectClassName="h-20 w-20 rounded-full"
                         previewObjectFit="contain"
                     />
@@ -410,6 +475,7 @@ export function EducationManager({
                 open={deletingEntry !== null}
                 onClose={() => setDeletingEntry(null)}
                 onConfirm={confirmDelete}
+                isLoading={isDeleting}
                 title="Delete education entry?"
                 description={`Are you sure you want to delete "${deletingEntry?.degree}"? This action cannot be undone.`}
                 confirmLabel="Delete education"

@@ -7,6 +7,8 @@ import {
     getVisiblePhotos,
 } from "@/lib/data/portfolio";
 
+export const revalidate = 60;
+
 export async function generateStaticParams() {
     const photos = await getVisiblePhotos();
     return photos.map((photo) => ({id: photo.id}));

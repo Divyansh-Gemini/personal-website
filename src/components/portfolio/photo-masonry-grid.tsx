@@ -1,0 +1,181 @@
+"use client";
+
+import {useMemo, useSyncExternalStore} from "react";
+import Link from "next/link";
+import {ShimmerImage} from "@/components/ui/shimmer-image";
+import {cn} from "@/lib/cn";
+import {formatYear} from "@/lib/formatters";
+import type {Photo} from "@/types/portfolio";
+
+// Relative visual height units per card (image aspect height + caption footer)
+const PORTRAIT_CARD_HEIGHT = 4 / 3 + 0.28;
+const LANDSCAPE_CARD_HEIGHT = 3 / 4 + 0.28;
+
+const COLUMN_GRID_CLASSES: Record<number, string> = {
+    2: "grid-cols-2",
+    3: "grid-cols-3",
+    4: "grid-cols-4",
+};
+
+function isPortraitPhoto(photo: Photo): boolean {
+    return photo.height > photo.width;
+}
+
+/**
+ * Distributes photographs left-to-right into the shortest available column
+ * so mixed 4:3 landscape and 3:4 portrait frames flow cleanly with balanced
+ * column heights while preserving chronological reading order across rows.
+ */
+function distributePhotosIntoColumns(
+    photos: Photo[],
+    columnCount: number,
+): Photo[][] {
+    const columns: Photo[][] = Array.from({length: columnCount}, () => []);
+    const heights = new Array<number>(columnCount).fill(0);
+
+    for (const photo of photos) {
+        let shortestIndex = 0;
+        for (let i = 1; i < columnCount; i++) {
+            if (heights[i] < heights[shortestIndex]) {
+                shortestIndex = i;
+            }
+        }
+        columns[shortestIndex].push(photo);
+        heights[shortestIndex] += isPortraitPhoto(photo)
+            ? PORTRAIT_CARD_HEIGHT
+            : LANDSCAPE_CARD_HEIGHT;
+    }
+
+    return columns;
+}
+
+function getViewportColumnCount(): number {
+    if (typeof window === "undefined") return 0;
+    if (window.matchMedia("(min-width: 1024px)").matches) return 4;
+    if (window.matchMedia("(min-width: 768px)").matches) return 3;
+    if (window.matchMedia("(min-width: 640px)").matches) return 2;
+    return 1;
+}
+
+function subscribeToBreakpoints(callback: () => void): () => void {
+    if (typeof window === "undefined") return () => {};
+    const queries = [
+        window.matchMedia("(min-width: 640px)"),
+        window.matchMedia("(min-width: 768px)"),
+        window.matchMedia("(min-width: 1024px)"),
+    ];
+    for (const mq of queries) {
+        mq.addEventListener("change", callback);
+    }
+    return () => {
+        for (const mq of queries) {
+            mq.removeEventListener("change", callback);
+        }
+    };
+}
+
+function getServerColumnCount(): number {
+    return 0;
+}
+
+function PhotoCollectionCard({photo}: { photo: Photo }) {
+    const portrait = isPortraitPhoto(photo);
+    const metaLine = [
+        photo.location,
+        photo.captureDate ? formatYear(photo.captureDate) : null,
+    ]
+        .filter(Boolean)
+        .join(" · ");
+
+    return (
+        <Link
+            href={`/photography/${photo.id}`}
+            className="group flex flex-col overflow-hidden rounded-[var(--radius-xl)] border border-border-default bg-surface-page transition-all duration-200 hover:border-border-strong hover:shadow-[var(--shadow-sm)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--focus-ring-offset)]"
+        >
+            <div
+                className={cn(
+                    "relative w-full overflow-hidden bg-surface-photo-card",
+                    portrait ? "aspect-[3/4]" : "aspect-[4/3]",
+                )}
+            >
+                <ShimmerImage
+                    src={photo.thumbnailUrl ?? photo.imageUrl}
+                    alt={photo.title}
+                    fill
+                    quality={85}
+                    sizes="(max-width: 640px) 100vw, (max-width: 768px) 50vw, (max-width: 1024px) 33vw, 25vw"
+                    shimmerTone="dark"
+                    className="object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                />
+            </div>
+
+            <div className="flex flex-col gap-1 p-4">
+                <h2 className="font-photography text-xl leading-snug text-ink-primary">
+                    {photo.title}
+                </h2>
+
+                {metaLine && (
+                    <p className="truncate text-xs text-ink-muted">{metaLine}</p>
+                )}
+            </div>
+        </Link>
+    );
+}
+
+interface PhotoMasonryGridProps {
+    photos: Photo[];
+}
+
+export function PhotoMasonryGrid({photos}: PhotoMasonryGridProps) {
+    const columnCount = useSyncExternalStore(
+        subscribeToBreakpoints,
+        getViewportColumnCount,
+        getServerColumnCount,
+    );
+
+    const balancedColumns = useMemo(
+        () =>
+            columnCount >= 2
+                ? distributePhotosIntoColumns(photos, columnCount)
+                : null,
+        [photos, columnCount],
+    );
+
+    // SSR fallback: responsive CSS grid preserving exact chronological order & orientation ratios.
+    if (columnCount === 0) {
+        return (
+            <div className="grid grid-cols-1 items-start gap-5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+                {photos.map((photo) => (
+                    <PhotoCollectionCard key={photo.id} photo={photo}/>
+                ))}
+            </div>
+        );
+    }
+
+    if (columnCount === 1 || !balancedColumns) {
+        return (
+            <div className="flex flex-col gap-5">
+                {photos.map((photo) => (
+                    <PhotoCollectionCard key={photo.id} photo={photo}/>
+                ))}
+            </div>
+        );
+    }
+
+    return (
+        <div
+            className={cn(
+                "grid items-start gap-5",
+                COLUMN_GRID_CLASSES[columnCount] ?? "grid-cols-4",
+            )}
+        >
+            {balancedColumns.map((columnPhotos, columnIndex) => (
+                <div key={columnIndex} className="flex flex-col gap-5">
+                    {columnPhotos.map((photo) => (
+                        <PhotoCollectionCard key={photo.id} photo={photo}/>
+                    ))}
+                </div>
+            ))}
+        </div>
+    );
+}

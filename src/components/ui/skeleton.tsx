@@ -9,7 +9,7 @@ export function Skeleton({
         <div
             aria-hidden="true"
             className={cn(
-                "animate-pulse rounded-[var(--radius-md)] bg-surface-subtle",
+                "shimmer rounded-[var(--radius-md)]",
                 className,
             )}
             {...props}

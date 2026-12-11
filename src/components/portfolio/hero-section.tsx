@@ -1,7 +1,7 @@
-import Image from "next/image";
 import {ArrowCircleDownIcon, ArrowUpRightIcon} from "@phosphor-icons/react/ssr";
 import {SectionLink} from "@/components/portfolio/section-link";
 import {Container} from "@/components/ui/container";
+import {ShimmerImage} from "@/components/ui/shimmer-image";
 import {
     ExternalLinkButton,
     InternalLinkButton,
@@ -80,7 +80,7 @@ export function HeroSection({hero, nextSectionId}: HeroSectionProps) {
                         <div
                             className="relative h-48 w-48 overflow-hidden rounded-[var(--radius-2xl)] border border-border-subtle bg-surface-subtle shadow-[var(--shadow-sm)] sm:h-60 sm:w-60 md:h-68 md:w-68">
                             {hero.profileImageUrl ? (
-                                <Image
+                                <ShimmerImage
                                     src={hero.profileImageUrl}
                                     alt={hero.profileImageAlt}
                                     fill

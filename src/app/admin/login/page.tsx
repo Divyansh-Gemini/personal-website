@@ -4,14 +4,16 @@ import {ArrowLeftIcon} from "@phosphor-icons/react/ssr";
 import {Card, CardContent} from "@/components/ui/card";
 import {ThemeToggle} from "@/components/theme/theme-toggle";
 import {AdminLoginForm} from "@/components/admin/login-form";
-import {getAdminSiteSettings} from "@/lib/data/admin";
+import {getSiteSettings} from "@/lib/data/portfolio";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
     title: "Sign In",
 };
 
 export default async function AdminLoginPage() {
-    const settings = await getAdminSiteSettings();
+    const settings = await getSiteSettings();
 
     return (
         <div className="flex min-h-screen flex-col bg-surface-elevated">
@@ -45,7 +47,7 @@ export default async function AdminLoginPage() {
 
                     <Card>
                         <CardContent className="p-6">
-                            <AdminLoginForm defaultEmail={settings.email}/>
+                            <AdminLoginForm defaultEmail=""/>
                         </CardContent>
                     </Card>
                 </div>

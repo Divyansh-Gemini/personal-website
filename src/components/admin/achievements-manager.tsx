@@ -23,10 +23,20 @@ import {
     ImageUploadField,
     Input,
     LogoAvatar,
+    ShimmerNativeImage,
     VisibilityToggle,
     useDragReorder,
 } from "@/components/ui";
+import {
+    deleteAchievementAction,
+    deleteAchievementMediaAction,
+    reorderAchievementMediaAction,
+    saveAchievementAction,
+    saveAchievementMediaAction,
+    toggleAchievementVisibilityAction,
+} from "@/lib/actions/admin";
 import {cn} from "@/lib/cn";
+import {usePendingUploads} from "@/lib/media/use-pending-uploads";
 import type {Achievement, AchievementMedia} from "@/types/portfolio";
 
 interface AchievementFormState {
@@ -81,8 +91,11 @@ export function AchievementsManager({
     const [editingId, setEditingId] = useState<string | null>(null);
     const [form, setForm] = useState<AchievementFormState>(EMPTY_ACHIEVEMENT_FORM);
     const [errors, setErrors] = useState<AchievementFormErrors>({});
+    const [submitError, setSubmitError] = useState<string | null>(null);
+    const [isSaving, setIsSaving] = useState(false);
     const [deletingAchievement, setDeletingAchievement] =
         useState<Achievement | null>(null);
+    const [isDeletingAchievement, setIsDeletingAchievement] = useState(false);
 
     // Media manager dialog state
     const [mediaTargetId, setMediaTargetId] = useState<string | null>(null);
@@ -90,10 +103,15 @@ export function AchievementsManager({
     const [mediaDraft, setMediaDraft] =
         useState<MediaDraftState>(EMPTY_MEDIA_DRAFT);
     const [mediaErrors, setMediaErrors] = useState<MediaDraftErrors>({});
+    const [mediaSubmitError, setMediaSubmitError] = useState<string | null>(null);
+    const [isSavingMedia, setIsSavingMedia] = useState(false);
     const [deletingMedia, setDeletingMedia] = useState<{
         achievementId: string;
         media: AchievementMedia;
     } | null>(null);
+    const [isDeletingMedia, setIsDeletingMedia] = useState(false);
+    const pendingOrgLogo = usePendingUploads();
+    const pendingMediaImage = usePendingUploads();
 
     // Lightbox preview state
     const [lightboxState, setLightboxState] = useState<{
@@ -124,9 +142,10 @@ export function AchievementsManager({
     const handleReorderMedia = useCallback(
         (reordered: AchievementMedia[]) => {
             if (!mediaTargetId) return;
+            const targetId = mediaTargetId;
             setAchievements((prev) =>
                 prev.map((achievement) =>
-                    achievement.id === mediaTargetId
+                    achievement.id === targetId
                         ? {
                             ...achievement,
                             media: reordered.map((item, idx) => ({
@@ -136,6 +155,10 @@ export function AchievementsManager({
                         }
                         : achievement,
                 ),
+            );
+            void reorderAchievementMediaAction(
+                targetId,
+                reordered.map((item) => item.id),
             );
         },
         [mediaTargetId],
@@ -150,14 +173,22 @@ export function AchievementsManager({
         dragWholeRow: true,
     });
 
+    function closeAchievementDialog() {
+        pendingOrgLogo.discardAll();
+        setDialogOpen(false);
+    }
+
     function openCreateDialog() {
+        pendingOrgLogo.discardAll();
         setEditingId(null);
         setForm(EMPTY_ACHIEVEMENT_FORM);
         setErrors({});
+        setSubmitError(null);
         setDialogOpen(true);
     }
 
     function openEditDialog(achievement: Achievement) {
+        pendingOrgLogo.discardAll();
         setEditingId(achievement.id);
         setForm({
             date: achievement.date,
@@ -168,11 +199,13 @@ export function AchievementsManager({
             isVisible: achievement.isVisible,
         });
         setErrors({});
+        setSubmitError(null);
         setDialogOpen(true);
     }
 
-    function handleSaveAchievement(event: FormEvent<HTMLFormElement>) {
+    async function handleSaveAchievement(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
+        if (isSaving) return;
 
         const nextErrors: AchievementFormErrors = {};
         if (!form.date) nextErrors.date = "Date is required.";
@@ -186,69 +219,101 @@ export function AchievementsManager({
             return;
         }
 
-        const parsedYear = Number(form.date.slice(0, 4)) || new Date().getFullYear();
+        setIsSaving(true);
+        setSubmitError(null);
 
-        if (editingId) {
-            setAchievements((prev) =>
-                prev.map((item) =>
-                    item.id === editingId
-                        ? {
-                            ...item,
-                            date: form.date,
-                            year: parsedYear,
-                            title: form.title.trim(),
-                            organization: form.organization.trim(),
-                            organizationLogoUrl: form.organizationLogoUrl,
-                            description: form.description.trim() || null,
-                            isVisible: form.isVisible,
-                        }
-                        : item,
-                ),
-            );
-        } else {
-            const created: Achievement = {
-                id: `ach-${Date.now()}`,
+        try {
+            const result = await saveAchievementAction({
+                id: editingId,
                 date: form.date,
-                year: parsedYear,
                 title: form.title.trim(),
                 organization: form.organization.trim(),
                 organizationLogoUrl: form.organizationLogoUrl,
                 description: form.description.trim() || null,
                 isVisible: form.isVisible,
-                media: [],
-            };
-            setAchievements((prev) => [created, ...prev]);
-        }
+            });
 
-        setDialogOpen(false);
+            if (!result.ok) {
+                if (result.fieldErrors) {
+                    setErrors(result.fieldErrors);
+                }
+                setSubmitError(result.error);
+                return;
+            }
+
+            const savedRecord = result.data;
+            if (editingId) {
+                setAchievements((prev) =>
+                    prev.map((item) => (item.id === editingId ? savedRecord : item)),
+                );
+            } else {
+                setAchievements((prev) => [savedRecord, ...prev]);
+            }
+
+            pendingOrgLogo.commitSaved(savedRecord.organizationLogoUrl);
+            setDialogOpen(false);
+        } finally {
+            setIsSaving(false);
+        }
     }
 
-    function toggleVisibility(achievement: Achievement, nextVisible: boolean) {
+    async function toggleVisibility(achievement: Achievement, nextVisible: boolean) {
+        const previous = achievements;
         setAchievements((prev) =>
             prev.map((item) =>
                 item.id === achievement.id ? {...item, isVisible: nextVisible} : item,
             ),
         );
+
+        const result = await toggleAchievementVisibilityAction(
+            achievement.id,
+            nextVisible,
+        );
+        if (!result.ok) {
+            setAchievements(previous);
+        }
     }
 
-    function confirmDeleteAchievement() {
-        if (!deletingAchievement) return;
-        setAchievements((prev) =>
-            prev.filter((item) => item.id !== deletingAchievement.id),
-        );
-        setDeletingAchievement(null);
+    async function confirmDeleteAchievement() {
+        if (!deletingAchievement || isDeletingAchievement) return;
+        setIsDeletingAchievement(true);
+        try {
+            const targetId = deletingAchievement.id;
+            const result = await deleteAchievementAction(targetId);
+            if (result.ok) {
+                setAchievements((prev) => prev.filter((item) => item.id !== targetId));
+                if (mediaTargetId === targetId) {
+                    closeMediaManager();
+                }
+                setDeletingAchievement(null);
+            }
+        } finally {
+            setIsDeletingAchievement(false);
+        }
     }
 
     // --- Achievement Media Gallery Management (Image-Only, Explicit sortOrder) ---
 
+    function closeMediaManager() {
+        pendingMediaImage.discardAll();
+        setMediaTargetId(null);
+        setEditingMediaId(null);
+        setMediaDraft(EMPTY_MEDIA_DRAFT);
+        setMediaErrors({});
+        setMediaSubmitError(null);
+    }
+
     function openMediaManager(achievementId: string) {
+        pendingMediaImage.discardAll();
         setMediaTargetId(achievementId);
         setEditingMediaId(null);
         setMediaDraft(EMPTY_MEDIA_DRAFT);
         setMediaErrors({});
+        setMediaSubmitError(null);
     }
 
     function startEditMedia(mediaItem: AchievementMedia) {
+        pendingMediaImage.discardAll();
         setEditingMediaId(mediaItem.id);
         setMediaDraft({
             imageUrl: mediaItem.imageUrl,
@@ -256,11 +321,20 @@ export function AchievementsManager({
             caption: mediaItem.caption ?? "",
         });
         setMediaErrors({});
+        setMediaSubmitError(null);
     }
 
-    function handleSaveMedia(event: FormEvent<HTMLFormElement>) {
+    function cancelEditMedia() {
+        pendingMediaImage.discardAll();
+        setEditingMediaId(null);
+        setMediaDraft(EMPTY_MEDIA_DRAFT);
+        setMediaErrors({});
+        setMediaSubmitError(null);
+    }
+
+    async function handleSaveMedia(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
-        if (!activeMediaAchievement) return;
+        if (!activeMediaAchievement || isSavingMedia) return;
 
         const nextMediaErrors: MediaDraftErrors = {};
         if (!mediaDraft.imageUrl) {
@@ -277,69 +351,81 @@ export function AchievementsManager({
             return;
         }
 
-        setAchievements((prev) =>
-            prev.map((achievement) => {
-                if (achievement.id !== activeMediaAchievement.id) return achievement;
+        setIsSavingMedia(true);
+        setMediaSubmitError(null);
 
-                if (editingMediaId) {
+        try {
+            const result = await saveAchievementMediaAction({
+                id: editingMediaId,
+                achievementId: activeMediaAchievement.id,
+                imageUrl: mediaDraft.imageUrl,
+                altText: mediaDraft.altText.trim(),
+                caption: mediaDraft.caption.trim() || null,
+            });
+
+            if (!result.ok) {
+                if (result.fieldErrors) {
+                    setMediaErrors(result.fieldErrors);
+                }
+                setMediaSubmitError(result.error);
+                return;
+            }
+
+            const savedItem = result.data;
+            setAchievements((prev) =>
+                prev.map((achievement) => {
+                    if (achievement.id !== activeMediaAchievement.id) return achievement;
+                    if (editingMediaId) {
+                        return {
+                            ...achievement,
+                            media: achievement.media.map((item) =>
+                                item.id === editingMediaId ? savedItem : item,
+                            ),
+                        };
+                    }
                     return {
                         ...achievement,
-                        media: achievement.media.map((item) =>
-                            item.id === editingMediaId
-                                ? {
-                                    ...item,
-                                    imageUrl: mediaDraft.imageUrl!,
-                                    altText: mediaDraft.altText.trim(),
-                                    caption: mediaDraft.caption.trim() || null,
-                                }
-                                : item,
-                        ),
+                        media: [...achievement.media, savedItem],
                     };
-                }
+                }),
+            );
 
-                const nextOrder =
-                    achievement.media.length > 0
-                        ? Math.max(...achievement.media.map((m) => m.sortOrder)) + 1
-                        : 1;
-
-                const newItem: AchievementMedia = {
-                    id: `ach-media-${Date.now()}`,
-                    achievementId: achievement.id,
-                    imageUrl: mediaDraft.imageUrl!,
-                    altText: mediaDraft.altText.trim(),
-                    caption: mediaDraft.caption.trim() || null,
-                    sortOrder: nextOrder,
-                };
-
-                return {
-                    ...achievement,
-                    media: [...achievement.media, newItem],
-                };
-            }),
-        );
-
-        setEditingMediaId(null);
-        setMediaDraft(EMPTY_MEDIA_DRAFT);
-        setMediaErrors({});
-    }
-
-    function confirmDeleteMedia() {
-        if (!deletingMedia) return;
-        setAchievements((prev) =>
-            prev.map((achievement) => {
-                if (achievement.id !== deletingMedia.achievementId) return achievement;
-                const remaining = achievement.media
-                    .filter((item) => item.id !== deletingMedia.media.id)
-                    .sort((a, b) => a.sortOrder - b.sortOrder)
-                    .map((item, idx) => ({...item, sortOrder: idx + 1}));
-                return {...achievement, media: remaining};
-            }),
-        );
-        if (editingMediaId === deletingMedia.media.id) {
+            pendingMediaImage.commitSaved(savedItem.imageUrl);
             setEditingMediaId(null);
             setMediaDraft(EMPTY_MEDIA_DRAFT);
+            setMediaErrors({});
+        } finally {
+            setIsSavingMedia(false);
         }
-        setDeletingMedia(null);
+    }
+
+    async function confirmDeleteMedia() {
+        if (!deletingMedia || isDeletingMedia) return;
+        setIsDeletingMedia(true);
+        try {
+            const target = deletingMedia;
+            const result = await deleteAchievementMediaAction(target.media.id);
+            if (result.ok) {
+                setAchievements((prev) =>
+                    prev.map((achievement) => {
+                        if (achievement.id !== target.achievementId) return achievement;
+                        const remaining = achievement.media
+                            .filter((item) => item.id !== target.media.id)
+                            .sort((a, b) => a.sortOrder - b.sortOrder)
+                            .map((item, idx) => ({...item, sortOrder: idx + 1}));
+                        return {...achievement, media: remaining};
+                    }),
+                );
+                if (editingMediaId === target.media.id) {
+                    pendingMediaImage.discardAll();
+                    setEditingMediaId(null);
+                    setMediaDraft(EMPTY_MEDIA_DRAFT);
+                }
+                setDeletingMedia(null);
+            }
+        } finally {
+            setIsDeletingMedia(false);
+        }
     }
 
     return (
@@ -475,8 +561,7 @@ export function AchievementsManager({
                                                     aria-label={`Preview ${media.altText}`}
                                                     className="relative h-12 w-16 overflow-hidden rounded-[var(--radius-md)] border border-border-default bg-surface-subtle transition-colors hover:border-border-strong cursor-pointer"
                                                 >
-                                                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                                                    <img
+                                                    <ShimmerNativeImage
                                                         src={media.imageUrl}
                                                         alt={media.altText}
                                                         className="h-full w-full object-cover"
@@ -495,14 +580,20 @@ export function AchievementsManager({
             {/* Create / Edit Achievement Dialog */}
             <Dialog
                 open={dialogOpen}
-                onClose={() => setDialogOpen(false)}
+                onClose={closeAchievementDialog}
                 title={editingId ? "Edit achievement" : "Add achievement"}
                 footer={
                     <>
+                        {submitError && (
+                            <p role="alert" className="mr-auto text-xs text-status-error-ink">
+                                {submitError}
+                            </p>
+                        )}
                         <Button
                             variant="outline"
                             size="sm"
-                            onClick={() => setDialogOpen(false)}
+                            disabled={isSaving}
+                            onClick={closeAchievementDialog}
                         >
                             Cancel
                         </Button>
@@ -511,8 +602,13 @@ export function AchievementsManager({
                             form="achievement-editor-form"
                             variant="primary"
                             size="sm"
+                            isLoading={isSaving}
                         >
-                            {editingId ? "Save changes" : "Create achievement"}
+                            {isSaving
+                                ? "Saving..."
+                                : editingId
+                                    ? "Save changes"
+                                    : "Create achievement"}
                         </Button>
                     </>
                 }
@@ -587,10 +683,12 @@ export function AchievementsManager({
 
                     <ImageUploadField
                         label="Organization logo"
+                        uploadCategory="organization-logos"
                         value={form.organizationLogoUrl}
                         onChange={(url) =>
                             setForm((prev) => ({...prev, organizationLogoUrl: url}))
                         }
+                        pendingUploads={pendingOrgLogo}
                         aspectClassName="h-16 w-16"
                         previewObjectFit="contain"
                     />
@@ -600,12 +698,7 @@ export function AchievementsManager({
             {/* Achievement Media Gallery Dialog */}
             <Dialog
                 open={activeMediaAchievement !== null}
-                onClose={() => {
-                    setMediaTargetId(null);
-                    setEditingMediaId(null);
-                    setMediaDraft(EMPTY_MEDIA_DRAFT);
-                    setMediaErrors({});
-                }}
+                onClose={closeMediaManager}
                 title={
                     activeMediaAchievement
                         ? `Media Gallery — ${activeMediaAchievement.title}`
@@ -631,11 +724,7 @@ export function AchievementsManager({
                                         type="button"
                                         variant="ghost"
                                         size="xs"
-                                        onClick={() => {
-                                            setEditingMediaId(null);
-                                            setMediaDraft(EMPTY_MEDIA_DRAFT);
-                                            setMediaErrors({});
-                                        }}
+                                        onClick={cancelEditMedia}
                                     >
                                         Cancel edit
                                     </Button>
@@ -643,13 +732,16 @@ export function AchievementsManager({
                             </div>
 
                             <ImageUploadField
+                                key={`${mediaTargetId ?? "none"}:${editingMediaId ?? "new"}`}
                                 label="Image"
+                                uploadCategory="achievements"
                                 required
                                 value={mediaDraft.imageUrl}
                                 onChange={(url) => {
                                     setMediaDraft((prev) => ({...prev, imageUrl: url}));
                                     setMediaErrors((prev) => ({...prev, imageUrl: undefined}));
                                 }}
+                                pendingUploads={pendingMediaImage}
                                 error={mediaErrors.imageUrl}
                                 allowRemove={false}
                                 aspectClassName="h-24 w-32"
@@ -683,9 +775,23 @@ export function AchievementsManager({
                                 />
                             </div>
 
-                            <div className="flex justify-end">
-                                <Button type="submit" variant="primary" size="sm">
-                                    {editingMediaId ? "Update media item" : "Add image to gallery"}
+                            <div className="flex items-center justify-end gap-3">
+                                {mediaSubmitError && (
+                                    <p role="alert" className="text-xs text-status-error-ink">
+                                        {mediaSubmitError}
+                                    </p>
+                                )}
+                                <Button
+                                    type="submit"
+                                    variant="primary"
+                                    size="sm"
+                                    isLoading={isSavingMedia}
+                                >
+                                    {isSavingMedia
+                                        ? "Saving..."
+                                        : editingMediaId
+                                            ? "Update media item"
+                                            : "Add image to gallery"}
                                 </Button>
                             </div>
                         </form>
@@ -745,13 +851,14 @@ export function AchievementsManager({
                                                         className="text-[11px] font-semibold tabular-nums text-ink-muted">
                             #{idx + 1}
                           </span>
-                                                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                                                    <img
-                                                        src={item.imageUrl}
-                                                        alt={item.altText}
-                                                        draggable={false}
-                                                        className="h-12 w-16 shrink-0 rounded-[var(--radius-sm)] border border-border-subtle object-cover"
-                                                    />
+                                                    <span className="relative h-12 w-16 shrink-0 overflow-hidden rounded-[var(--radius-sm)] border border-border-subtle bg-surface-subtle">
+                                                        <ShimmerNativeImage
+                                                            src={item.imageUrl}
+                                                            alt={item.altText}
+                                                            draggable={false}
+                                                            className="h-full w-full object-cover"
+                                                        />
+                                                    </span>
                                                     <div className="min-w-0">
                                                         <p className="truncate text-xs font-medium text-ink-primary">
                                                             {item.altText}
@@ -802,6 +909,7 @@ export function AchievementsManager({
                 open={deletingAchievement !== null}
                 onClose={() => setDeletingAchievement(null)}
                 onConfirm={confirmDeleteAchievement}
+                isLoading={isDeletingAchievement}
                 title="Delete achievement?"
                 description={`Deleting "${deletingAchievement?.title}" will also remove its ${deletingAchievement?.media.length ?? 0} associated gallery image(s).`}
                 confirmLabel="Delete achievement"
@@ -811,6 +919,7 @@ export function AchievementsManager({
                 open={deletingMedia !== null}
                 onClose={() => setDeletingMedia(null)}
                 onConfirm={confirmDeleteMedia}
+                isLoading={isDeletingMedia}
                 title="Remove gallery image?"
                 description="This image will be removed from the achievement gallery."
                 confirmLabel="Remove image"

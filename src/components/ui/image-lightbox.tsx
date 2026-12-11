@@ -1,8 +1,8 @@
 "use client";
 
 import {useCallback, useEffect, useRef} from "react";
-import Image from "next/image";
 import {CaretLeftIcon, CaretRightIcon, XIcon} from "@phosphor-icons/react";
+import {ShimmerImage} from "@/components/ui/shimmer-image";
 import {cn} from "@/lib/cn";
 
 export interface LightboxImageItem {
@@ -118,25 +118,24 @@ export function ImageLightbox({
                     </button>
                 )}
 
-                <figure className="flex max-h-[75vh] w-full flex-col items-center justify-center px-12 sm:px-16">
+                <figure className="flex w-full flex-col items-center justify-center px-12 sm:px-16">
                     <div
-                        className="relative flex max-h-[68vh] w-full items-center justify-center overflow-hidden rounded-[var(--radius-xl)] border border-white/15 bg-surface-photo-card shadow-[var(--shadow-modal)]">
-                        <Image
+                        className="relative h-[56vh] w-full overflow-hidden rounded-[var(--radius-xl)] border border-white/15 bg-surface-photo-card shadow-[var(--shadow-modal)] sm:h-[68vh]">
+                        <ShimmerImage
+                            key={currentItem.id}
                             src={currentItem.src}
                             alt={currentItem.alt}
-                            width={1400}
-                            height={950}
-                            sizes="(max-width: 1024px) 92vw, 1024px"
-                            className="max-h-[68vh] w-auto max-w-full object-contain"
+                            fill
+                            sizes="(max-width: 1024px) 88vw, 960px"
+                            shimmerTone="dark"
+                            className="object-contain p-2 sm:p-4"
                             priority
                         />
                     </div>
 
-                    {currentItem.caption && (
-                        <figcaption className="mt-3 max-w-2xl text-center text-xs text-ink-on-photo-band-muted">
-                            {currentItem.caption}
-                        </figcaption>
-                    )}
+                    <figcaption className="mt-3 min-h-[1.25rem] max-w-2xl text-center text-xs text-ink-on-photo-band-muted">
+                        {currentItem.caption ?? ""}
+                    </figcaption>
                 </figure>
 
                 {hasMultiple && (
@@ -168,11 +167,12 @@ export function ImageLightbox({
                                     : "border-white/20 opacity-55 hover:opacity-90",
                             )}
                         >
-                            <Image
+                            <ShimmerImage
                                 src={item.src}
                                 alt=""
                                 fill
                                 sizes="64px"
+                                shimmerTone="dark"
                                 className="object-cover"
                             />
                         </button>

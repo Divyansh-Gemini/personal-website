@@ -20,8 +20,10 @@ export {Container} from "@/components/ui/container";
 export {
     DatePicker,
     MonthPicker,
+    PartialDatePicker,
     type DatePickerProps,
     type MonthPickerProps,
+    type PartialDatePickerProps,
 } from "@/components/ui/date-picker";
 export {
     ConfirmDialog,
@@ -29,6 +31,11 @@ export {
     type ConfirmDialogProps,
     type DialogProps,
 } from "@/components/ui/dialog";
+export {
+    Dropdown,
+    type DropdownOption,
+    type DropdownProps,
+} from "@/components/ui/dropdown";
 export {EmptyState} from "@/components/ui/empty-state";
 export {
     ImageLightbox,
@@ -37,6 +44,7 @@ export {
 export {
     ImageUploadField,
     type ImageUploadFieldProps,
+    type UploadedImageMeta,
 } from "@/components/ui/image-upload-field";
 export {Input, type InputProps} from "@/components/ui/input";
 export {LogoAvatar} from "@/components/ui/logo-avatar";
@@ -46,6 +54,13 @@ export {
     type SelectOption,
     type SelectProps,
 } from "@/components/ui/select";
+export {
+    ShimmerImage,
+    ShimmerNativeImage,
+    type ShimmerImageProps,
+    type ShimmerNativeImageProps,
+    type ShimmerTone,
+} from "@/components/ui/shimmer-image";
 export {Skeleton} from "@/components/ui/skeleton";
 export {
     DragHandle,

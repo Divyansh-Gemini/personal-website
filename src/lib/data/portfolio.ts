@@ -334,7 +334,7 @@ export const getHomepageData = cache(
       hero,
       experiences,
       education,
-      featuredProjects,
+      visibleProjects,
       featuredPhotos,
       achievements,
       contact,
@@ -344,11 +344,18 @@ export const getHomepageData = cache(
       getHeroContent(),
       getVisibleExperiences(),
       getVisibleEducation(),
-      getFeaturedProjects(),
+      getVisibleProjects(),
       getFeaturedPhotos(),
       getVisibleAchievements(),
       getContactSectionContent(),
     ]);
+
+    const featuredProjects = visibleProjects.filter(
+      (project) => project.isFeatured,
+    );
+    const hasUnfeaturedProjects = visibleProjects.some(
+      (project) => !project.isFeatured,
+    );
 
     return {
       settings,
@@ -357,9 +364,49 @@ export const getHomepageData = cache(
       experiences,
       education,
       featuredProjects,
+      hasUnfeaturedProjects,
       featuredPhotos,
       achievements,
       contact,
+    };
+  },
+);
+
+/**
+ * Returns section visibility reflecting both admin toggles and whether each
+ * homepage section actually has content to display, preventing dead nav anchors.
+ */
+export const getPublicNavigationSections = cache(
+  async (): Promise<Record<SectionKey, SiteSection>> => {
+    const data = await getHomepageData();
+    const { sections } = data;
+
+    return {
+      hero: sections.hero,
+      experience: {
+        ...sections.experience,
+        isVisible: sections.experience.isVisible && data.experiences.length > 0,
+      },
+      education: {
+        ...sections.education,
+        isVisible: sections.education.isVisible && data.education.length > 0,
+      },
+      projects: {
+        ...sections.projects,
+        isVisible:
+          sections.projects.isVisible && data.featuredProjects.length > 0,
+      },
+      photography: {
+        ...sections.photography,
+        isVisible:
+          sections.photography.isVisible && data.featuredPhotos.length > 0,
+      },
+      achievements: {
+        ...sections.achievements,
+        isVisible:
+          sections.achievements.isVisible && data.achievements.length > 0,
+      },
+      contact: sections.contact,
     };
   },
 );

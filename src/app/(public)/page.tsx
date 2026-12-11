@@ -23,8 +23,29 @@ export default async function HomePage() {
     const data = await getHomepageData();
     const {sections} = data;
 
+    const showExperience =
+        sections.experience.isVisible && data.experiences.length > 0;
+    const showEducation =
+        sections.education.isVisible && data.education.length > 0;
+    const showProjects =
+        sections.projects.isVisible && data.featuredProjects.length > 0;
+    const showPhotography =
+        sections.photography.isVisible && data.featuredPhotos.length > 0;
+    const showAchievements =
+        sections.achievements.isVisible && data.achievements.length > 0;
+    const showContact = sections.contact.isVisible;
+
+    const renderedPostHero: Record<Exclude<SectionKey, "hero">, boolean> = {
+        experience: showExperience,
+        education: showEducation,
+        projects: showProjects,
+        photography: showPhotography,
+        achievements: showAchievements,
+        contact: showContact,
+    };
+
     const firstEnabledPostHeroSection =
-        POST_HERO_SECTION_ORDER.find((key) => sections[key]?.isVisible) ?? null;
+        POST_HERO_SECTION_ORDER.find((key) => renderedPostHero[key]) ?? null;
 
     return (
         <>
@@ -35,42 +56,43 @@ export default async function HomePage() {
                 />
             )}
 
-            {sections.experience.isVisible && (
+            {showExperience && (
                 <ExperienceSection
                     title={sections.experience.title}
                     experiences={data.experiences}
                 />
             )}
 
-            {sections.education.isVisible && (
+            {showEducation && (
                 <EducationSection
                     title={sections.education.title}
                     education={data.education}
                 />
             )}
 
-            {sections.projects.isVisible && (
+            {showProjects && (
                 <ProjectsSection
                     title={sections.projects.title}
                     projects={data.featuredProjects}
+                    showViewAll={data.hasUnfeaturedProjects}
                 />
             )}
 
-            {sections.photography.isVisible && (
+            {showPhotography && (
                 <PhotographySection
                     title={sections.photography.title}
                     photos={data.featuredPhotos}
                 />
             )}
 
-            {sections.achievements.isVisible && (
+            {showAchievements && (
                 <AchievementsSection
                     title={sections.achievements.title}
                     achievements={data.achievements}
                 />
             )}
 
-            {sections.contact.isVisible && (
+            {showContact && (
                 <ContactSection
                     title={sections.contact.title}
                     contact={data.contact}

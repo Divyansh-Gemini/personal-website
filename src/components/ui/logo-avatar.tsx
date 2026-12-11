@@ -4,6 +4,7 @@ import {getInitials} from "@/lib/formatters";
 
 type LogoAvatarSize = "xs" | "sm" | "md" | "lg";
 type LogoAvatarShape = "rounded" | "circle";
+type LogoAvatarVariant = "framed" | "minimal" | "flush";
 
 const SIZE_CONFIG: Record<
     LogoAvatarSize,
@@ -45,6 +46,7 @@ interface LogoAvatarProps {
     fallbackLabel: string;
     size?: LogoAvatarSize;
     shape?: LogoAvatarShape;
+    variant?: LogoAvatarVariant;
     className?: string;
 }
 
@@ -61,16 +63,22 @@ export function LogoAvatar({
                                fallbackLabel,
                                size = "md",
                                shape = "rounded",
+                               variant = "framed",
                                className,
                            }: LogoAvatarProps) {
     const {box, px, text, rounded, padding} = SIZE_CONFIG[size];
     const radiusClass = shape === "circle" ? "rounded-full" : rounded;
+    const isFramed = variant === "framed";
+    const isMinimal = variant === "minimal";
 
     if (src) {
         return (
             <span
                 className={cn(
-                    "relative inline-flex shrink-0 items-center justify-center overflow-hidden border border-border-logo bg-surface-logo shadow-[var(--shadow-xs)]",
+                    "relative inline-flex shrink-0 items-center justify-center overflow-hidden",
+                    isFramed &&
+                        "border border-border-logo bg-surface-logo shadow-[var(--shadow-xs)]",
+                    isMinimal && "bg-surface-logo",
                     box,
                     radiusClass,
                     className,
@@ -82,7 +90,11 @@ export function LogoAvatar({
                     width={px}
                     height={px}
                     unoptimized={isSvgSource(src)}
-                    className={cn("h-full w-full object-contain", padding)}
+                    className={cn(
+                        "h-full w-full object-contain",
+                        isFramed && padding,
+                        isMinimal && "p-px",
+                    )}
                 />
             </span>
         );

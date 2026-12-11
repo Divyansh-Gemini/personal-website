@@ -71,8 +71,9 @@ async function triggerEmailJsNotification(
     });
 
     if (!res.ok) {
+      const errorText = await res.text().catch(() => "");
       console.error(
-        `[contact] EmailJS notification failed with status ${res.status}`,
+        `[contact] EmailJS notification failed with status ${res.status}${errorText ? `: ${errorText}` : ""}`,
       );
     }
   } catch (error) {

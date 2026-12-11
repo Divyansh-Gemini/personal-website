@@ -59,11 +59,22 @@ export default async function PhotoDetailPage(
     props: PageProps<"/photography/[id]">,
 ) {
     const {id} = await props.params;
-    const photo = await getVisiblePhotoById(id);
+    const [photo, visiblePhotos, settings] = await Promise.all([
+        getVisiblePhotoById(id),
+        getVisiblePhotos(),
+        getSiteSettings(),
+    ]);
 
     if (!photo) {
         notFound();
     }
 
-    return <PhotoDetailView photo={photo}/>;
+    return (
+        <PhotoDetailView
+            key={photo.id}
+            initialPhoto={photo}
+            photos={visiblePhotos}
+            siteName={settings.name}
+        />
+    );
 }

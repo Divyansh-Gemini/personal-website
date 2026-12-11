@@ -1,8 +1,6 @@
-import {TrophyIcon} from "@phosphor-icons/react/ssr";
 import {Container} from "@/components/ui/container";
 import {SectionHeading} from "@/components/ui/section-heading";
 import {LogoAvatar} from "@/components/ui/logo-avatar";
-import {EmptyState} from "@/components/ui/empty-state";
 import {AchievementMediaStrip} from "@/components/portfolio/achievement-media-strip";
 import type {Achievement} from "@/types/portfolio";
 
@@ -12,6 +10,10 @@ interface AchievementsSectionProps {
 }
 
 export function AchievementsSection({title, achievements}: AchievementsSectionProps) {
+    if (achievements.length === 0) {
+        return null;
+    }
+
     return (
         <section
             id="achievements"
@@ -21,14 +23,7 @@ export function AchievementsSection({title, achievements}: AchievementsSectionPr
             <Container>
                 <SectionHeading id="achievements-heading" title={title}/>
 
-                {achievements.length === 0 ? (
-                    <EmptyState
-                        icon={<TrophyIcon size={20}/>}
-                        title="No achievements published yet"
-                        description="Visible achievements and their image galleries will appear here chronologically."
-                    />
-                ) : (
-                    <ol className="space-y-8">
+                <ol className="space-y-8">
                         {achievements.map((achievement) => (
                             <li
                                 key={achievement.id}
@@ -51,6 +46,7 @@ export function AchievementsSection({title, achievements}: AchievementsSectionPr
                                             fallbackLabel={achievement.organization}
                                             size="xs"
                                             shape="rounded"
+                                            variant="minimal"
                                         />
                                         <span className="font-medium text-ink-secondary">
                                           {achievement.organization}
@@ -75,7 +71,6 @@ export function AchievementsSection({title, achievements}: AchievementsSectionPr
                             </li>
                         ))}
                     </ol>
-                )}
             </Container>
         </section>
     );

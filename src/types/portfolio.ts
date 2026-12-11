@@ -188,6 +188,7 @@ export interface PortfolioHomepageData {
     experiences: ExperienceEntry[];
     education: EducationEntry[];
     featuredProjects: Project[];
+    hasUnfeaturedProjects: boolean;
     featuredPhotos: Photo[];
     achievements: Achievement[];
     contact: ContactSectionContent;

@@ -490,6 +490,7 @@ export function AchievementsManager({
                                                         alt={`${achievement.organization} logo`}
                                                         fallbackLabel={achievement.organization}
                                                         size="xs"
+                                                        variant="minimal"
                                                     />
                                                     <span className="font-medium">
                             {achievement.organization}

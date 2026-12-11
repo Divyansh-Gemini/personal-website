@@ -1,8 +1,8 @@
-import {ArrowRightIcon, BriefcaseIcon} from "@phosphor-icons/react/ssr";
+import {ArrowRightIcon} from "@phosphor-icons/react/ssr";
 import {Container} from "@/components/ui/container";
 import {SectionHeading} from "@/components/ui/section-heading";
 import {LogoAvatar} from "@/components/ui/logo-avatar";
-import {EmptyState} from "@/components/ui/empty-state";
+import {cn} from "@/lib/cn";
 import {
     formatMonthYear,
     groupConsecutiveExperiences,
@@ -20,6 +20,10 @@ export function ExperienceSection({
                                   }: ExperienceSectionProps) {
     const companyGroups = groupConsecutiveExperiences(experiences);
 
+    if (companyGroups.length === 0) {
+        return null;
+    }
+
     return (
         <section
             id="experience"
@@ -29,14 +33,7 @@ export function ExperienceSection({
             <Container>
                 <SectionHeading id="experience-heading" title={title}/>
 
-                {companyGroups.length === 0 ? (
-                    <EmptyState
-                        icon={<BriefcaseIcon size={20}/>}
-                        title="No experience entries published yet"
-                        description="Experience items enabled in the portfolio will appear here chronologically."
-                    />
-                ) : (
-                    <div className="space-y-10">
+                <div className="space-y-10">
                         {companyGroups.map((group) => {
                             const hasMultipleRoles = group.roles.length > 1;
 
@@ -54,6 +51,7 @@ export function ExperienceSection({
                                             fallbackLabel={group.companyName}
                                             size="lg"
                                             shape="rounded"
+                                            variant="flush"
                                         />
                                         <span className="text-xs font-semibold text-ink-primary">
                       {group.companyName}
@@ -61,7 +59,7 @@ export function ExperienceSection({
                                     </div>
 
                                     {/* Chronological Role Timeline */}
-                                    <ol className="flex-1 space-y-5">
+                                    <ol className="flex-1">
                                         {group.roles.map((role, index) => {
                                             const isLast = index === group.roles.length - 1;
                                             const startLabel = formatMonthYear(role.startDate);
@@ -80,15 +78,20 @@ export function ExperienceSection({
                                                         aria-hidden="true"
                                                         className="relative flex w-3 shrink-0 flex-col items-center pt-1.5"
                                                     >
-                                                        <span className="h-2 w-2 rounded-full bg-ink-primary"/>
+                                                        <span className="relative z-10 h-2 w-2 rounded-full bg-ink-primary"/>
                                                         {hasMultipleRoles && !isLast && (
-                                                            <span className="mt-1.5 w-px flex-1 bg-border-default"/>
+                                                            <span
+                                                                className="pointer-events-none absolute top-[0.625rem] -bottom-[0.625rem] left-1/2 w-px -translate-x-1/2 bg-border-default"/>
                                                         )}
                                                     </div>
 
                                                     {/* Role details */}
                                                     <div
-                                                        className="flex min-w-0 flex-1 flex-col justify-between gap-1 pb-1 sm:flex-row sm:items-baseline sm:gap-6">
+                                                        className={cn(
+                                                            "flex min-w-0 flex-1 flex-col justify-between gap-1 sm:flex-row sm:items-baseline sm:gap-6",
+                                                            !isLast && "pb-6",
+                                                        )}
+                                                    >
                                                         <div className="min-w-0">
                                                             <h3 className="text-sm font-medium text-ink-primary sm:text-[0.9375rem]">
                                                                 {role.role}
@@ -127,7 +130,6 @@ export function ExperienceSection({
                             );
                         })}
                     </div>
-                )}
             </Container>
         </section>
     );

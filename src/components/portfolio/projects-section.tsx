@@ -1,16 +1,23 @@
-import {FolderSimpleIcon} from "@phosphor-icons/react/ssr";
 import {Container} from "@/components/ui/container";
 import {SectionHeading} from "@/components/ui/section-heading";
-import {EmptyState} from "@/components/ui/empty-state";
 import {ProjectCard} from "@/components/portfolio/project-card";
 import type {Project} from "@/types/portfolio";
 
 interface ProjectsSectionProps {
     title: string;
     projects: Project[];
+    showViewAll?: boolean;
 }
 
-export function ProjectsSection({title, projects}: ProjectsSectionProps) {
+export function ProjectsSection({
+                                    title,
+                                    projects,
+                                    showViewAll = false,
+                                }: ProjectsSectionProps) {
+    if (projects.length === 0) {
+        return null;
+    }
+
     return (
         <section
             id="projects"
@@ -21,23 +28,15 @@ export function ProjectsSection({title, projects}: ProjectsSectionProps) {
                 <SectionHeading
                     id="projects-heading"
                     title={title}
-                    actionHref="/projects"
-                    actionLabel="View all"
+                    actionHref={showViewAll ? "/projects" : undefined}
+                    actionLabel={showViewAll ? "View all" : undefined}
                 />
 
-                {projects.length === 0 ? (
-                    <EmptyState
-                        icon={<FolderSimpleIcon size={20}/>}
-                        title="No featured projects yet"
-                        description="Projects marked as visible and featured will appear here."
-                    />
-                ) : (
-                    <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-                        {projects.map((project) => (
-                            <ProjectCard key={project.id} project={project}/>
-                        ))}
-                    </div>
-                )}
+                <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                    {projects.map((project) => (
+                        <ProjectCard key={project.id} project={project}/>
+                    ))}
+                </div>
             </Container>
         </section>
     );

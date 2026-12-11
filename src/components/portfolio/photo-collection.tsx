@@ -1,14 +1,12 @@
 "use client";
 
-import {useMemo, useState} from "react";
+import {useMemo} from "react";
 import {CameraIcon} from "@phosphor-icons/react";
 import {EmptyState} from "@/components/ui/empty-state";
 import {PhotoMasonryGrid} from "@/components/portfolio/photo-masonry-grid";
 import {PhotoSortDropdown} from "@/components/portfolio/photo-sort-dropdown";
-import {
-    sortPhotosByCaptureDate,
-    type PhotoDateSortOrder,
-} from "@/lib/formatters";
+import {sortPhotosByCaptureDate} from "@/lib/formatters";
+import {usePhotoSortOrder} from "@/lib/photography-sort-store";
 import type {Photo} from "@/types/portfolio";
 
 interface PhotoCollectionProps {
@@ -17,7 +15,7 @@ interface PhotoCollectionProps {
 }
 
 export function PhotoCollection({title, photos}: PhotoCollectionProps) {
-    const [sortOrder, setSortOrder] = useState<PhotoDateSortOrder>("desc");
+    const [sortOrder, setSortOrder] = usePhotoSortOrder();
 
     const sortedPhotos = useMemo(
         () => sortPhotosByCaptureDate(photos, sortOrder),

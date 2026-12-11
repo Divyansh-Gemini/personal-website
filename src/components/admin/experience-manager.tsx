@@ -271,6 +271,7 @@ export function ExperienceManager({
                                         fallbackLabel={entry.companyName}
                                         size="md"
                                         shape="rounded"
+                                        variant="flush"
                                     />
 
                                     <div className="min-w-0 space-y-1">

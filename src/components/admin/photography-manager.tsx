@@ -37,8 +37,11 @@ import {cn} from "@/lib/cn";
 import {
     formatCaptureDate,
     sortPhotosByCaptureDate,
-    type PhotoDateSortOrder,
 } from "@/lib/formatters";
+import {
+    ADMIN_PHOTO_SORT_STORAGE_KEY,
+    usePhotoSortOrder,
+} from "@/lib/photography-sort-store";
 import {
     PHOTO_METADATA_FIELDS,
     type ExtractedPhotoMetadata,
@@ -93,7 +96,9 @@ export function PhotographyManager({
     initialPhotos: Photo[];
 }) {
     const [photos, setPhotos] = useState<Photo[]>(initialPhotos);
-    const [sortOrder, setSortOrder] = useState<PhotoDateSortOrder>("desc");
+    const [sortOrder, setSortOrder] = usePhotoSortOrder(
+        ADMIN_PHOTO_SORT_STORAGE_KEY,
+    );
     const [dialogOpen, setDialogOpen] = useState(false);
     const [editingId, setEditingId] = useState<string | null>(null);
     const [form, setForm] = useState<PhotoFormState>(EMPTY_FORM);

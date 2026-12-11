@@ -1,8 +1,7 @@
-import {ArrowRightIcon, GraduationCapIcon} from "@phosphor-icons/react/ssr";
+import {ArrowRightIcon} from "@phosphor-icons/react/ssr";
 import {Container} from "@/components/ui/container";
 import {SectionHeading} from "@/components/ui/section-heading";
 import {LogoAvatar} from "@/components/ui/logo-avatar";
-import {EmptyState} from "@/components/ui/empty-state";
 import {formatYear} from "@/lib/formatters";
 import type {EducationEntry} from "@/types/portfolio";
 
@@ -12,6 +11,10 @@ interface EducationSectionProps {
 }
 
 export function EducationSection({title, education}: EducationSectionProps) {
+    if (education.length === 0) {
+        return null;
+    }
+
     return (
         <section
             id="education"
@@ -21,14 +24,7 @@ export function EducationSection({title, education}: EducationSectionProps) {
             <Container>
                 <SectionHeading id="education-heading" title={title}/>
 
-                {education.length === 0 ? (
-                    <EmptyState
-                        icon={<GraduationCapIcon size={20}/>}
-                        title="No education entries published yet"
-                        description="Education entries enabled in the portfolio will appear here chronologically."
-                    />
-                ) : (
-                    <ol className="space-y-8">
+                <ol className="space-y-8">
                         {education.map((entry) => {
                             const startYear = formatYear(entry.startDate);
                             const endYear = entry.endDate
@@ -92,7 +88,6 @@ export function EducationSection({title, education}: EducationSectionProps) {
                             );
                         })}
                     </ol>
-                )}
             </Container>
         </section>
     );

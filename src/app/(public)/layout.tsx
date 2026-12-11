@@ -1,7 +1,10 @@
 import type {ReactNode} from "react";
 import {Navbar} from "@/components/portfolio/navbar";
 import {Footer} from "@/components/portfolio/footer";
-import {getSiteSections, getSiteSettings} from "@/lib/data/portfolio";
+import {
+    getPublicNavigationSections,
+    getSiteSettings,
+} from "@/lib/data/portfolio";
 
 export default async function PublicLayout({
                                                children,
@@ -10,7 +13,7 @@ export default async function PublicLayout({
 }) {
     const [settings, sections] = await Promise.all([
         getSiteSettings(),
-        getSiteSections(),
+        getPublicNavigationSections(),
     ]);
 
     return (

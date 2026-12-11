@@ -52,6 +52,19 @@ export async function generateMetadata(
                 },
             ],
         },
+        twitter: {
+            card: "summary_large_image",
+            title: `${photo.title} | ${settings.name}`,
+            description,
+            images: [
+                {
+                    url: photo.imageUrl,
+                    width: photo.width,
+                    height: photo.height,
+                    alt: photo.title,
+                },
+            ],
+        },
     };
 }
 

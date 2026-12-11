@@ -21,11 +21,18 @@ const kalam = Kalam({
 export async function generateMetadata(): Promise<Metadata> {
     const settings = await getSiteSettings();
     const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
+    const defaultTitle = `${settings.name} — ${settings.professionalTitle}`;
+    const ogImage = {
+        url: "/og-image.jpg",
+        width: 1200,
+        height: 630,
+        alt: defaultTitle,
+    };
 
     return {
         metadataBase: new URL(baseUrl),
         title: {
-            default: `${settings.name} — ${settings.professionalTitle}`,
+            default: defaultTitle,
             template: `%s | ${settings.name}`,
         },
         description: settings.siteDescription,
@@ -36,13 +43,15 @@ export async function generateMetadata(): Promise<Metadata> {
             type: "website",
             locale: "en_US",
             siteName: settings.name,
-            title: `${settings.name} — ${settings.professionalTitle}`,
+            title: defaultTitle,
             description: settings.siteDescription,
+            images: [ogImage],
         },
         twitter: {
             card: "summary_large_image",
-            title: `${settings.name} — ${settings.professionalTitle}`,
+            title: defaultTitle,
             description: settings.siteDescription,
+            images: [ogImage],
         },
     };
 }

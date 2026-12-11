@@ -1,5 +1,7 @@
 import type {Metadata} from "next";
 import {JetBrains_Mono, Kalam} from "next/font/google";
+import {Analytics} from "@vercel/analytics/next";
+import {SpeedInsights} from "@vercel/speed-insights/next";
 import {ThemeProvider} from "@/components/theme/theme-provider";
 import {getSiteSettings} from "@/lib/data/portfolio";
 import {DEFAULT_THEME, THEME_INIT_SCRIPT} from "@/lib/theme";
@@ -74,6 +76,8 @@ export default function RootLayout({children}: LayoutProps<"/">) {
         </head>
         <body className="flex min-h-full flex-col bg-surface-page text-ink-primary">
         <ThemeProvider>{children}</ThemeProvider>
+        <Analytics/>
+        <SpeedInsights/>
         </body>
         </html>
     );

@@ -178,6 +178,7 @@ export function mapPhoto(row: TableRow<"photos">): Photo {
     iso: row.iso,
     isVisible: row.is_visible,
     isFeatured: row.is_featured,
+    likesCount: row.likes_count ?? 0,
   };
 }
 

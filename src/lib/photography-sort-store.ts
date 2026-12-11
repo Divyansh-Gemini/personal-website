@@ -9,7 +9,8 @@ export const ADMIN_PHOTO_SORT_STORAGE_KEY = "dg:admin-photography-sort";
 const SORT_CHANGE_EVENT = "dg-photo-sort-change";
 
 function parseSortOrder(raw: string | null): PhotoDateSortOrder {
-    return raw === "asc" ? "asc" : "desc";
+    if (raw === "asc" || raw === "most_liked") return raw;
+    return "desc";
 }
 
 function readSortOrder(storageKey: string): PhotoDateSortOrder {

@@ -79,7 +79,7 @@ export function formatCaptureDate(isoDate: string): string {
     return formatMonthYear(trimmed);
 }
 
-export type PhotoDateSortOrder = "desc" | "asc";
+export type PhotoDateSortOrder = "desc" | "asc" | "most_liked";
 
 function normalizeCaptureDateSortKey(captureDate: string | null): string | null {
     const trimmed = captureDate?.trim();
@@ -90,32 +90,46 @@ function normalizeCaptureDateSortKey(captureDate: string | null): string | null 
     return null;
 }
 
+function comparePhotosByCaptureDate(
+    a: Photo,
+    b: Photo,
+    direction: "asc" | "desc",
+): number {
+    const keyA = normalizeCaptureDateSortKey(a.captureDate);
+    const keyB = normalizeCaptureDateSortKey(b.captureDate);
+
+    if (keyA === null && keyB === null) return 0;
+    if (keyA === null) return 1;
+    if (keyB === null) return -1;
+
+    const cmp =
+        direction === "asc"
+            ? keyA.localeCompare(keyB)
+            : keyB.localeCompare(keyA);
+    if (cmp !== 0) return cmp;
+
+    // If normalized dates match (e.g. "2024-01-01" vs "2024"), keep exact/more specific dates first in desc.
+    const lenA = a.captureDate?.trim().length ?? 0;
+    const lenB = b.captureDate?.trim().length ?? 0;
+    return direction === "asc" ? lenA - lenB : lenB - lenA;
+}
+
 /**
- * Sorts photographs by capture date (descending = latest first, ascending = oldest first).
- * Undated photographs are always placed at the end regardless of sort direction.
+ * Sorts photographs by capture date ("desc" = latest first, "asc" = oldest first)
+ * or by like count ("most_liked" = highest likes first, breaking ties by latest date).
+ * Undated photographs are always placed at the end when comparing dates.
  */
 export function sortPhotosByCaptureDate(
     photos: Photo[],
     order: PhotoDateSortOrder = "desc",
 ): Photo[] {
     return [...photos].sort((a, b) => {
-        const keyA = normalizeCaptureDateSortKey(a.captureDate);
-        const keyB = normalizeCaptureDateSortKey(b.captureDate);
-
-        if (keyA === null && keyB === null) return 0;
-        if (keyA === null) return 1;
-        if (keyB === null) return -1;
-
-        const cmp =
-            order === "asc"
-                ? keyA.localeCompare(keyB)
-                : keyB.localeCompare(keyA);
-        if (cmp !== 0) return cmp;
-
-        // If normalized dates match (e.g. "2024-01-01" vs "2024"), keep exact/more specific dates first in desc.
-        const lenA = a.captureDate?.trim().length ?? 0;
-        const lenB = b.captureDate?.trim().length ?? 0;
-        return order === "asc" ? lenA - lenB : lenB - lenA;
+        if (order === "most_liked") {
+            const likesDiff = (b.likesCount ?? 0) - (a.likesCount ?? 0);
+            if (likesDiff !== 0) return likesDiff;
+            return comparePhotosByCaptureDate(a, b, "desc");
+        }
+        return comparePhotosByCaptureDate(a, b, order);
     });
 }
 

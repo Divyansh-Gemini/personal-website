@@ -117,6 +117,7 @@ export interface Photo {
     iso: string | null;
     isVisible: boolean;
     isFeatured: boolean;
+    likesCount: number;
 }
 
 export interface AchievementMedia {

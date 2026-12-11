@@ -310,6 +310,7 @@ export interface Database {
           iso: string | null;
           is_visible: boolean;
           is_featured: boolean;
+          likes_count: number;
           created_at: string;
           updated_at: string;
         };
@@ -333,6 +334,7 @@ export interface Database {
           iso?: string | null;
           is_visible?: boolean;
           is_featured?: boolean;
+          likes_count?: number;
           created_at?: string;
           updated_at?: string;
         };
@@ -356,6 +358,7 @@ export interface Database {
           iso?: string | null;
           is_visible?: boolean;
           is_featured?: boolean;
+          likes_count?: number;
           created_at?: string;
           updated_at?: string;
         };
@@ -517,6 +520,13 @@ export interface Database {
           remaining: number;
           message_id: string | null;
         }[];
+      };
+      toggle_photo_like: {
+        Args: {
+          p_photo_id: string;
+          p_delta: number;
+        };
+        Returns: number | null;
       };
     };
     Enums: Record<string, never>;

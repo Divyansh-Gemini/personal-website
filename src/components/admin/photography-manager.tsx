@@ -385,6 +385,19 @@ export function PhotographyManager({
                                             </Badge>
                                         )}
                                     </div>
+
+                                    <div
+                                        aria-label={`${photo.likesCount} ${photo.likesCount === 1 ? "like" : "likes"}`}
+                                        className="absolute top-2.5 right-2.5 inline-flex items-center gap-1 rounded-[var(--radius-full)] bg-black/65 px-2 py-0.5 text-[11px] font-medium tabular-nums text-white backdrop-blur-xs"
+                                    >
+                                        <HeartIcon
+                                            size={11}
+                                            weight="fill"
+                                            aria-hidden="true"
+                                            className="text-status-error-solid"
+                                        />
+                                        <span>{photo.likesCount}</span>
+                                    </div>
                                 </div>
 
                                 <CardContent className="flex flex-1 flex-col gap-2.5 p-4">

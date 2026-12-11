@@ -6,6 +6,7 @@ import {EmptyState} from "@/components/ui/empty-state";
 import {PhotoMasonryGrid} from "@/components/portfolio/photo-masonry-grid";
 import {PhotoSortDropdown} from "@/components/portfolio/photo-sort-dropdown";
 import {sortPhotosByCaptureDate} from "@/lib/formatters";
+import {useLivePhotoCounts} from "@/lib/photo-likes-store";
 import {usePhotoSortOrder} from "@/lib/photography-sort-store";
 import type {Photo} from "@/types/portfolio";
 
@@ -16,10 +17,24 @@ interface PhotoCollectionProps {
 
 export function PhotoCollection({title, photos}: PhotoCollectionProps) {
     const [sortOrder, setSortOrder] = usePhotoSortOrder();
+    const liveCounts = useLivePhotoCounts();
+
+    const photosWithLiveCounts = useMemo(
+        () =>
+            liveCounts.size === 0
+                ? photos
+                : photos.map((photo) => {
+                    const liveCount = liveCounts.get(photo.id);
+                    return liveCount !== undefined
+                        ? {...photo, likesCount: liveCount}
+                        : photo;
+                }),
+        [photos, liveCounts],
+    );
 
     const sortedPhotos = useMemo(
-        () => sortPhotosByCaptureDate(photos, sortOrder),
-        [photos, sortOrder],
+        () => sortPhotosByCaptureDate(photosWithLiveCounts, sortOrder),
+        [photosWithLiveCounts, sortOrder],
     );
 
     return (

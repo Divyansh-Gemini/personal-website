@@ -3,6 +3,7 @@
 import {useMemo, useSyncExternalStore} from "react";
 import Link from "next/link";
 import {ShimmerImage} from "@/components/ui/shimmer-image";
+import {PhotoLikeButton} from "@/components/portfolio/photo-like-button";
 import {cn} from "@/lib/cn";
 import {formatYear} from "@/lib/formatters";
 import type {Photo} from "@/types/portfolio";
@@ -88,37 +89,53 @@ function PhotoCollectionCard({photo}: { photo: Photo }) {
         .join(" · ");
 
     return (
-        <Link
-            href={`/photography/${photo.id}`}
-            className="group flex flex-col overflow-hidden rounded-[var(--radius-xl)] border border-border-default bg-surface-page transition-all duration-200 hover:border-border-strong hover:shadow-[var(--shadow-sm)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--focus-ring-offset)]"
-        >
-            <div
-                className={cn(
-                    "relative w-full overflow-hidden bg-surface-photo-card",
-                    portrait ? "aspect-[3/4]" : "aspect-[4/3]",
-                )}
+        <article className="group flex flex-col overflow-hidden rounded-[var(--radius-xl)] border border-border-default bg-surface-page transition-all duration-200 hover:border-border-strong hover:shadow-[var(--shadow-sm)]">
+            <Link
+                href={`/photography/${photo.id}`}
+                aria-label={`View photograph: ${photo.title}`}
+                className="block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--focus-ring)]"
             >
-                <ShimmerImage
-                    src={photo.thumbnailUrl ?? photo.imageUrl}
-                    alt={photo.title}
-                    fill
-                    quality={85}
-                    sizes="(max-width: 640px) 100vw, (max-width: 768px) 50vw, (max-width: 1024px) 33vw, 25vw"
-                    shimmerTone="dark"
-                    className="object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                <div
+                    className={cn(
+                        "relative w-full overflow-hidden bg-surface-photo-card",
+                        portrait ? "aspect-[3/4]" : "aspect-[4/3]",
+                    )}
+                >
+                    <ShimmerImage
+                        src={photo.thumbnailUrl ?? photo.imageUrl}
+                        alt={photo.title}
+                        fill
+                        quality={85}
+                        sizes="(max-width: 640px) 100vw, (max-width: 768px) 50vw, (max-width: 1024px) 33vw, 25vw"
+                        shimmerTone="dark"
+                        className="object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                    />
+                </div>
+            </Link>
+
+            <div className="flex items-start justify-between gap-2 p-4">
+                <Link
+                    href={`/photography/${photo.id}`}
+                    className="min-w-0 flex-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] rounded-[var(--radius-sm)]"
+                >
+                    <h2 className="font-photography text-xl leading-snug text-ink-primary">
+                        {photo.title}
+                    </h2>
+
+                    {metaLine && (
+                        <p className="mt-0.5 truncate text-xs text-ink-muted">{metaLine}</p>
+                    )}
+                </Link>
+
+                <PhotoLikeButton
+                    photoId={photo.id}
+                    photoTitle={photo.title}
+                    initialLikesCount={photo.likesCount}
+                    variant="compact"
+                    className="-mr-1.5"
                 />
             </div>
-
-            <div className="flex flex-col gap-1 p-4">
-                <h2 className="font-photography text-xl leading-snug text-ink-primary">
-                    {photo.title}
-                </h2>
-
-                {metaLine && (
-                    <p className="truncate text-xs text-ink-muted">{metaLine}</p>
-                )}
-            </div>
-        </Link>
+        </article>
     );
 }
 

@@ -1,6 +1,7 @@
 "use client";
 
 import {
+    HeartIcon,
     SortAscendingIcon,
     SortDescendingIcon,
 } from "@phosphor-icons/react";
@@ -17,6 +18,11 @@ const PHOTO_SORT_OPTIONS: ReadonlyArray<DropdownOption<PhotoDateSortOrder>> = [
         value: "asc",
         label: "Oldest first",
         icon: <SortAscendingIcon size={14} aria-hidden="true"/>,
+    },
+    {
+        value: "most_liked",
+        label: "Most liked",
+        icon: <HeartIcon size={14} aria-hidden="true"/>,
     },
 ];
 
@@ -35,19 +41,22 @@ export function PhotoSortDropdown({
                                       className,
                                       menuClassName,
                                   }: PhotoSortDropdownProps) {
+    const prefixIcon =
+        value === "most_liked" ? (
+            <HeartIcon size={14} aria-hidden="true"/>
+        ) : value === "asc" ? (
+            <SortAscendingIcon size={14} aria-hidden="true"/>
+        ) : (
+            <SortDescendingIcon size={14} aria-hidden="true"/>
+        );
+
     return (
         <Dropdown
             value={value}
             options={PHOTO_SORT_OPTIONS}
             onChange={onChange}
-            ariaLabel="Sort photographs by capture date"
-            prefix={
-                value === "desc" ? (
-                    <SortDescendingIcon size={14} aria-hidden="true"/>
-                ) : (
-                    <SortAscendingIcon size={14} aria-hidden="true"/>
-                )
-            }
+            ariaLabel="Sort photographs"
+            prefix={prefixIcon}
             align={align}
             className={className}
             menuClassName={menuClassName}

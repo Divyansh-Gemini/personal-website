@@ -18,10 +18,12 @@ import {
 import type {Icon} from "@phosphor-icons/react";
 import {Container} from "@/components/ui/container";
 import {ShimmerImage} from "@/components/ui/shimmer-image";
+import {PhotoLikeButton} from "@/components/portfolio/photo-like-button";
 import {
     formatCaptureDate,
     sortPhotosByCaptureDate,
 } from "@/lib/formatters";
+import {useLivePhotoCounts} from "@/lib/photo-likes-store";
 import {usePhotoSortOrder} from "@/lib/photography-sort-store";
 import type {Photo} from "@/types/portfolio";
 
@@ -43,11 +45,25 @@ export function PhotoDetailView({
                                     siteName,
                                 }: PhotoDetailViewProps) {
     const [sortOrder] = usePhotoSortOrder();
+    const liveCounts = useLivePhotoCounts();
     const [activePhotoId, setActivePhotoId] = useState(initialPhoto.id);
 
+    const photosWithLiveCounts = useMemo(
+        () =>
+            liveCounts.size === 0
+                ? photos
+                : photos.map((item) => {
+                    const liveCount = liveCounts.get(item.id);
+                    return liveCount !== undefined
+                        ? {...item, likesCount: liveCount}
+                        : item;
+                }),
+        [photos, liveCounts],
+    );
+
     const orderedPhotos = useMemo(
-        () => sortPhotosByCaptureDate(photos, sortOrder),
-        [photos, sortOrder],
+        () => sortPhotosByCaptureDate(photosWithLiveCounts, sortOrder),
+        [photosWithLiveCounts, sortOrder],
     );
 
     const photosById = useMemo(
@@ -300,6 +316,15 @@ export function PhotoDetailView({
                                     {photo.description}
                                 </p>
                             )}
+
+                            <div className="mt-3.5">
+                                <PhotoLikeButton
+                                    photoId={photo.id}
+                                    photoTitle={photo.title}
+                                    initialLikesCount={photo.likesCount}
+                                    variant="detail"
+                                />
+                            </div>
                         </div>
 
                         {metadataEntries.length > 0 && (

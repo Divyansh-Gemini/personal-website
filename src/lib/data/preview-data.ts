@@ -233,6 +233,7 @@ export const PREVIEW_PHOTOS: Photo[] = [
         iso: "100",
         isVisible: true,
         isFeatured: true,
+        likesCount: 24,
     },
     {
         id: "golden-hour-silhouette",
@@ -253,6 +254,7 @@ export const PREVIEW_PHOTOS: Photo[] = [
         iso: "100",
         isVisible: true,
         isFeatured: true,
+        likesCount: 19,
     },
     {
         id: "lotus-temple-dusk",
@@ -273,6 +275,7 @@ export const PREVIEW_PHOTOS: Photo[] = [
         iso: "200",
         isVisible: true,
         isFeatured: true,
+        likesCount: 31,
     },
     {
         id: "yamuna-morning-mist",
@@ -293,6 +296,7 @@ export const PREVIEW_PHOTOS: Photo[] = [
         iso: "160",
         isVisible: true,
         isFeatured: true,
+        likesCount: 15,
     },
     {
         id: "old-delhi-portrait",
@@ -312,6 +316,7 @@ export const PREVIEW_PHOTOS: Photo[] = [
         iso: "250",
         isVisible: true,
         isFeatured: true,
+        likesCount: 11,
     },
     {
         id: "corridor-of-arches",
@@ -332,6 +337,7 @@ export const PREVIEW_PHOTOS: Photo[] = [
         iso: "200",
         isVisible: true,
         isFeatured: true,
+        likesCount: 27,
     },
     {
         id: "metro-commuter-story",
@@ -352,6 +358,7 @@ export const PREVIEW_PHOTOS: Photo[] = [
         iso: "640",
         isVisible: true,
         isFeatured: true,
+        likesCount: 38,
     },
     {
         id: "amber-gaze",
@@ -371,6 +378,7 @@ export const PREVIEW_PHOTOS: Photo[] = [
         iso: "400",
         isVisible: true,
         isFeatured: true,
+        likesCount: 14,
     },
     {
         id: "monsoon-raindrops",
@@ -391,6 +399,7 @@ export const PREVIEW_PHOTOS: Photo[] = [
         iso: "320",
         isVisible: true,
         isFeatured: true,
+        likesCount: 22,
     },
 ];
 

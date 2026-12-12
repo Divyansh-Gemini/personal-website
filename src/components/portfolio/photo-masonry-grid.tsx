@@ -5,12 +5,25 @@ import Link from "next/link";
 import {ShimmerImage} from "@/components/ui/shimmer-image";
 import {PhotoLikeButton} from "@/components/portfolio/photo-like-button";
 import {cn} from "@/lib/cn";
-import {formatYear} from "@/lib/formatters";
+import {
+    formatYear,
+    getPhotoFrameOrientation,
+    type PhotoFrameOrientation,
+} from "@/lib/formatters";
 import type {Photo} from "@/types/portfolio";
 
 // Relative visual height units per card (image aspect height + caption footer)
-const PORTRAIT_CARD_HEIGHT = 4 / 3 + 0.28;
-const LANDSCAPE_CARD_HEIGHT = 3 / 4 + 0.28;
+const CARD_HEIGHT_BY_ORIENTATION: Record<PhotoFrameOrientation, number> = {
+    portrait: 4 / 3 + 0.28,
+    square: 1 + 0.28,
+    landscape: 3 / 4 + 0.28,
+};
+
+const FRAME_ASPECT_CLASS: Record<PhotoFrameOrientation, string> = {
+    portrait: "aspect-[3/4]",
+    square: "aspect-square",
+    landscape: "aspect-[4/3]",
+};
 
 const COLUMN_GRID_CLASSES: Record<number, string> = {
     2: "grid-cols-2",
@@ -18,14 +31,10 @@ const COLUMN_GRID_CLASSES: Record<number, string> = {
     4: "grid-cols-4",
 };
 
-function isPortraitPhoto(photo: Photo): boolean {
-    return photo.height > photo.width;
-}
-
 /**
  * Distributes photographs left-to-right into the shortest available column
- * so mixed 4:3 landscape and 3:4 portrait frames flow cleanly with balanced
- * column heights while preserving chronological reading order across rows.
+ * so mixed 4:3 landscape, 1:1 square, and 3:4 portrait frames flow cleanly
+ * with balanced column heights while preserving reading order across rows.
  */
 function distributePhotosIntoColumns(
     photos: Photo[],
@@ -42,9 +51,8 @@ function distributePhotosIntoColumns(
             }
         }
         columns[shortestIndex].push(photo);
-        heights[shortestIndex] += isPortraitPhoto(photo)
-            ? PORTRAIT_CARD_HEIGHT
-            : LANDSCAPE_CARD_HEIGHT;
+        heights[shortestIndex] +=
+            CARD_HEIGHT_BY_ORIENTATION[getPhotoFrameOrientation(photo)];
     }
 
     return columns;
@@ -80,7 +88,7 @@ function getServerColumnCount(): number {
 }
 
 function PhotoCollectionCard({photo}: { photo: Photo }) {
-    const portrait = isPortraitPhoto(photo);
+    const orientation = getPhotoFrameOrientation(photo);
     const metaLine = [
         photo.location,
         photo.captureDate ? formatYear(photo.captureDate) : null,
@@ -98,7 +106,7 @@ function PhotoCollectionCard({photo}: { photo: Photo }) {
                 <div
                     className={cn(
                         "relative w-full overflow-hidden bg-surface-photo-card",
-                        portrait ? "aspect-[3/4]" : "aspect-[4/3]",
+                        FRAME_ASPECT_CLASS[orientation],
                     )}
                 >
                     <ShimmerImage

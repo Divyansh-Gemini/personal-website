@@ -80,6 +80,24 @@ export function formatCaptureDate(isoDate: string): string {
 }
 
 export type PhotoDateSortOrder = "desc" | "asc" | "most_liked";
+export type PhotoFrameOrientation = "portrait" | "square" | "landscape";
+
+/**
+ * Classifies a photograph's display frame as 3:4 portrait, 1:1 square, or 4:3 landscape.
+ * Uses a ±10% tolerance around 1:1 so true square photos with minor crop/resize rounding
+ * still render cleanly in 1:1 without affecting 4:5 portrait (0.8) or 5:4 landscape (1.25).
+ */
+export function getPhotoFrameOrientation(
+    photo: Pick<Photo, "width" | "height">,
+): PhotoFrameOrientation {
+    if (!photo.width || !photo.height || photo.width <= 0 || photo.height <= 0) {
+        return "landscape";
+    }
+    const ratio = photo.width / photo.height;
+    if (ratio < 0.9) return "portrait";
+    if (ratio > 1.1) return "landscape";
+    return "square";
+}
 
 function normalizeCaptureDateSortKey(captureDate: string | null): string | null {
     const trimmed = captureDate?.trim();

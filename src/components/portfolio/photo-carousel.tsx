@@ -4,23 +4,40 @@ import {useMemo, useSyncExternalStore, type CSSProperties} from "react";
 import Link from "next/link";
 import {ShimmerImage} from "@/components/ui/shimmer-image";
 import {cn} from "@/lib/cn";
-import {formatYear} from "@/lib/formatters";
+import {
+    formatYear,
+    getPhotoFrameOrientation,
+    type PhotoFrameOrientation,
+} from "@/lib/formatters";
 import type {Photo} from "@/types/portfolio";
 
 // Target visual drift speed (~26 px/sec = calm, slow exhibition pace)
 const PIXELS_PER_SECOND = 26;
 // Estimated desktop card dimensions at lg:h-68 (272px) + gap-5 (20px)
-const PORTRAIT_ESTIMATED_WIDTH = 204;
-const LANDSCAPE_ESTIMATED_WIDTH = 363;
+const ESTIMATED_WIDTH_BY_ORIENTATION: Record<PhotoFrameOrientation, number> = {
+    portrait: 204,
+    square: 272,
+    landscape: 363,
+};
+const FRAME_ASPECT_CLASS: Record<PhotoFrameOrientation, string> = {
+    portrait: "aspect-[3/4]",
+    square: "aspect-square",
+    landscape: "aspect-[4/3]",
+};
+const CARD_SIZES_BY_ORIENTATION: Record<PhotoFrameOrientation, string> = {
+    portrait: "(max-width: 640px) 156px, (max-width: 1024px) 180px, 204px",
+    square: "(max-width: 640px) 208px, (max-width: 1024px) 240px, 272px",
+    landscape: "(max-width: 640px) 278px, (max-width: 1024px) 320px, 363px",
+};
 const CARD_GAP_PX = 20;
 // Keep each row's duplicated 2x track safely under 16,384px GPU texture limits
 const MAX_HALF_TRACK_WIDTH_PX = 6800;
 const MIN_HALF_TRACK_WIDTH_PX = 2400;
 const MAX_UNIQUE_PHOTOS_PER_ROW = 20;
 
-const PLACEHOLDER_ROWS: ReadonlyArray<ReadonlyArray<boolean>> = [
-    [false, true, false, false, true, false, true, false],
-    [true, false, false, true, false, true, false, false],
+const PLACEHOLDER_ROWS: ReadonlyArray<ReadonlyArray<PhotoFrameOrientation>> = [
+    ["landscape", "portrait", "square", "landscape", "portrait", "landscape", "square"],
+    ["portrait", "landscape", "square", "portrait", "landscape", "portrait", "landscape"],
 ];
 
 let cachedClientSeed: number | null = null;
@@ -60,15 +77,10 @@ function createMulberry32(seed: number): () => number {
     };
 }
 
-function isPortraitPhoto(photo: Photo): boolean {
-    return photo.height > photo.width;
-}
-
 function estimateCardWidthPx(photo: Photo): number {
     return (
-        (isPortraitPhoto(photo)
-            ? PORTRAIT_ESTIMATED_WIDTH
-            : LANDSCAPE_ESTIMATED_WIDTH) + CARD_GAP_PX
+        ESTIMATED_WIDTH_BY_ORIENTATION[getPhotoFrameOrientation(photo)] +
+        CARD_GAP_PX
     );
 }
 
@@ -178,7 +190,7 @@ function CarouselCard({
     photo: Photo;
     isDuplicate: boolean;
 }) {
-    const portrait = isPortraitPhoto(photo);
+    const orientation = getPhotoFrameOrientation(photo);
     const metaLine = [
         photo.location,
         photo.captureDate ? formatYear(photo.captureDate) : null,
@@ -193,7 +205,7 @@ function CarouselCard({
             aria-label={isDuplicate ? undefined : `View photograph: ${photo.title}`}
             className={cn(
                 "photo-carousel-frame group relative block h-52 shrink-0 overflow-hidden rounded-[var(--radius-xl)] bg-surface-photo-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-surface-photo-band sm:h-60 lg:h-68",
-                portrait ? "aspect-[3/4]" : "aspect-[4/3]",
+                FRAME_ASPECT_CLASS[orientation],
             )}
         >
             <ShimmerImage
@@ -201,11 +213,7 @@ function CarouselCard({
                 alt={isDuplicate ? "" : photo.title}
                 fill
                 quality={85}
-                sizes={
-                    portrait
-                        ? "(max-width: 640px) 156px, (max-width: 1024px) 180px, 204px"
-                        : "(max-width: 640px) 278px, (max-width: 1024px) 320px, 363px"
-                }
+                sizes={CARD_SIZES_BY_ORIENTATION[orientation]}
                 shimmerTone="dark"
                 className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
             />
@@ -253,14 +261,14 @@ export function PhotoCarousel({photos}: PhotoCarouselProps) {
         return (
             <div className="space-y-5 overflow-hidden py-1" aria-hidden="true">
                 {PLACEHOLDER_ROWS.slice(0, placeholderRowCount).map(
-                    (rowRatios, rowIndex) => (
+                    (rowOrientations, rowIndex) => (
                         <div key={rowIndex} className="flex items-center gap-5 px-5">
-                            {rowRatios.map((portrait, index) => (
+                            {rowOrientations.map((orientation, index) => (
                                 <div
                                     key={index}
                                     className={cn(
                                         "shimmer shimmer-dark photo-carousel-frame h-52 shrink-0 rounded-[var(--radius-xl)] sm:h-60 lg:h-68",
-                                        portrait ? "aspect-[3/4]" : "aspect-[4/3]",
+                                        FRAME_ASPECT_CLASS[orientation],
                                     )}
                                 />
                             ))}

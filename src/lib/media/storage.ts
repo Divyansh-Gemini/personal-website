@@ -6,12 +6,16 @@ import {
     allowsSvgForCategory,
     MEDIA_CATEGORY_FOLDERS,
     MAX_MEDIA_FILE_BYTES,
+    MAX_RASTER_UPLOAD_BYTES,
     SVG_MIME_TYPE,
     type MediaCategory,
 } from "@/lib/media/categories";
 import {extractPhotoMetadata} from "@/lib/media/exif";
 import type {ExtractedPhotoMetadata} from "@/lib/media/types";
-import {PORTFOLIO_MEDIA_BUCKET} from "@/lib/supabase/config";
+import {
+    PORTFOLIO_MEDIA_BUCKET,
+    UPLOAD_STAGING_BUCKET,
+} from "@/lib/supabase/config";
 import type {TypedSupabaseClient} from "@/lib/supabase/server";
 
 type SupportedSharpFormat = "jpeg" | "png" | "webp" | "avif";
@@ -31,6 +35,11 @@ const MAX_IMAGE_DIMENSION = 3000;
 const MANAGED_FOLDER_PREFIXES = Object.values(MEDIA_CATEGORY_FOLDERS).map(
     (folder) => `${folder}/`,
 );
+
+const STAGED_UPLOAD_PATH_PATTERN =
+    /^(\d{13})-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|png|webp|avif)$/i;
+
+const STALE_STAGED_UPLOAD_AGE_MS = 60 * 60 * 1000; // 1 hour
 
 const DISALLOWED_SVG_TAGS = new Set([
     "script",
@@ -355,8 +364,8 @@ export async function processAndUploadMedia(
         throw new Error("Uploaded file is empty.");
     }
 
-    if (inputBuffer.length > MAX_MEDIA_FILE_BYTES) {
-        throw new Error("File exceeds the 10 MB size limit.");
+    if (inputBuffer.length > MAX_RASTER_UPLOAD_BYTES) {
+        throw new Error("File exceeds the 20 MB upload size limit.");
     }
 
     const folder = MEDIA_CATEGORY_FOLDERS[category];
@@ -368,6 +377,10 @@ export async function processAndUploadMedia(
                 throw new Error(
                     "SVG files are only supported for company, institution, and organization logos.",
                 );
+            }
+
+            if (inputBuffer.length > MAX_MEDIA_FILE_BYTES) {
+                throw new Error("SVG file exceeds the 10 MB size limit.");
             }
 
             const {outputBuffer, width, height} =
@@ -616,30 +629,32 @@ async function convertRasterToWebpOrKeepOriginal(
             };
         }
 
-        if (!needsResize) {
+        if (!needsResize && inputBuffer.length <= MAX_MEDIA_FILE_BYTES) {
             return keepOriginal();
         }
 
-        const resizedFallback = await encodeResizedOriginalFormat(
-            pipeline,
-            format,
-            isPhotography,
-        );
+        if (needsResize) {
+            const resizedFallback = await encodeResizedOriginalFormat(
+                pipeline,
+                format,
+                isPhotography,
+            );
 
-        if (
-            lossless.data.length < resizedFallback.outputBuffer.length &&
-            lossless.data.length <= MAX_MEDIA_FILE_BYTES
-        ) {
-            return {
-                outputBuffer: lossless.data,
-                outputFormat: "webp",
-                width: lossless.info.width,
-                height: lossless.info.height,
-            };
-        }
+            if (
+                lossless.data.length < resizedFallback.outputBuffer.length &&
+                lossless.data.length <= MAX_MEDIA_FILE_BYTES
+            ) {
+                return {
+                    outputBuffer: lossless.data,
+                    outputFormat: "webp",
+                    width: lossless.info.width,
+                    height: lossless.info.height,
+                };
+            }
 
-        if (resizedFallback.outputBuffer.length <= MAX_MEDIA_FILE_BYTES) {
-            return resizedFallback;
+            if (resizedFallback.outputBuffer.length <= MAX_MEDIA_FILE_BYTES) {
+                return resizedFallback;
+            }
         }
 
         const highQualityWebp = await encodeResizedOriginalFormat(
@@ -651,7 +666,7 @@ async function convertRasterToWebpOrKeepOriginal(
             return highQualityWebp;
         }
 
-        throw new Error("Processed image exceeds the 10 MB size limit.");
+        throw new Error("Processed image exceeds the 10 MB storage size limit.");
     }
 
     // Already-lossy inputs (JPEG / AVIF): skip lossless WebP (which expands
@@ -680,8 +695,17 @@ async function convertRasterToWebpOrKeepOriginal(
         };
     }
 
-    if (!needsResize) {
+    if (!needsResize && inputBuffer.length <= MAX_MEDIA_FILE_BYTES) {
         return keepOriginal();
+    }
+
+    if (!needsResize && encoded.data.length <= MAX_MEDIA_FILE_BYTES) {
+        return {
+            outputBuffer: encoded.data,
+            outputFormat: "webp",
+            width: encoded.info.width,
+            height: encoded.info.height,
+        };
     }
 
     const resizedFallback = await encodeResizedOriginalFormat(
@@ -705,7 +729,7 @@ async function convertRasterToWebpOrKeepOriginal(
         return resizedFallback;
     }
 
-    throw new Error("Processed image exceeds the 10 MB size limit.");
+    throw new Error("Processed image exceeds the 10 MB storage size limit.");
 }
 
 /**
@@ -1086,4 +1110,143 @@ export async function deleteUnusedStorageObjects(
     if (unreferencedPaths.length === 0) return [];
 
     return deleteStorageObjects(supabase, unreferencedPaths);
+}
+
+/**
+ * Generates a collision-free object name inside the private staging bucket.
+ */
+export function createStagedUploadPath(extension: string): string {
+    return `${Date.now()}-${randomUUID()}.${extension}`;
+}
+
+/**
+ * Strictly validates a temporary staged upload object path so callers cannot
+ * traverse folders or reference objects outside the expected staging format.
+ */
+export function normalizeStagedUploadPath(
+    target: string | null | undefined,
+): string | null {
+    if (!target) return null;
+    const trimmed = target.trim();
+    if (!STAGED_UPLOAD_PATH_PATTERN.test(trimmed)) {
+        return null;
+    }
+    return trimmed;
+}
+
+/**
+ * Downloads a raw raster file from the private staging bucket into memory
+ * for server-side magic-byte verification, EXIF extraction, and Sharp processing.
+ */
+export async function downloadStagedUploadBuffer(
+    supabase: TypedSupabaseClient,
+    stagedPath: string,
+): Promise<Buffer> {
+    const normalized = normalizeStagedUploadPath(stagedPath);
+    if (!normalized) {
+        throw new Error("Invalid staged upload path.");
+    }
+
+    const {data, error} = await supabase.storage
+        .from(UPLOAD_STAGING_BUCKET)
+        .download(normalized);
+
+    if (error || !data) {
+        throw new Error(
+            error?.message
+                ? `Failed to read staged upload: ${error.message}`
+                : "Staged upload could not be found. Please try uploading again.",
+        );
+    }
+
+    if (data.size === 0) {
+        throw new Error("Uploaded file is empty.");
+    }
+
+    if (data.size > MAX_RASTER_UPLOAD_BYTES) {
+        throw new Error("File exceeds the 20 MB upload size limit.");
+    }
+
+    const arrayBuffer = await data.arrayBuffer();
+    return Buffer.from(arrayBuffer);
+}
+
+/**
+ * Deletes one or more validated temporary objects from the private staging bucket.
+ */
+export async function deleteStagedUploadObjects(
+    supabase: TypedSupabaseClient,
+    targets: Array<string | null | undefined>,
+): Promise<string[]> {
+    const paths = Array.from(
+        new Set(
+            targets
+                .map((target) => normalizeStagedUploadPath(target))
+                .filter((path): path is string => Boolean(path)),
+        ),
+    );
+
+    if (paths.length === 0) return [];
+
+    const {error} = await supabase.storage
+        .from(UPLOAD_STAGING_BUCKET)
+        .remove(paths);
+
+    if (error) {
+        console.error(
+            "[media-storage] Failed to delete staged uploads:",
+            paths,
+            error.message,
+        );
+        return [];
+    }
+
+    return paths;
+}
+
+/**
+ * Best-effort background sweep that deletes abandoned staged uploads older
+ * than STALE_STAGED_UPLOAD_AGE_MS (e.g. if a browser crashed mid-upload).
+ */
+export async function sweepStaleStagedUploads(
+    supabase: TypedSupabaseClient,
+    maxAgeMs = STALE_STAGED_UPLOAD_AGE_MS,
+): Promise<void> {
+    try {
+        const {data, error} = await supabase.storage
+            .from(UPLOAD_STAGING_BUCKET)
+            .list("", {
+                limit: 50,
+                sortBy: {column: "created_at", order: "asc"},
+            });
+
+        if (error || !data || data.length === 0) return;
+
+        const cutoffMs = Date.now() - maxAgeMs;
+        const expiredPaths: string[] = [];
+
+        for (const item of data) {
+            const normalized = normalizeStagedUploadPath(item.name);
+            if (!normalized) continue;
+
+            const match = STAGED_UPLOAD_PATH_PATTERN.exec(normalized);
+            const filenameTs = match ? Number(match[1]) : Number.NaN;
+            const createdTs = item.created_at
+                ? Date.parse(item.created_at)
+                : Number.NaN;
+            const effectiveTs = Number.isFinite(createdTs)
+                ? createdTs
+                : filenameTs;
+
+            if (Number.isFinite(effectiveTs) && effectiveTs < cutoffMs) {
+                expiredPaths.push(normalized);
+            }
+        }
+
+        if (expiredPaths.length > 0) {
+            await deleteStagedUploadObjects(supabase, expiredPaths);
+        }
+    } catch {
+        // Best-effort maintenance sweep; never propagate errors.
+    }
 }

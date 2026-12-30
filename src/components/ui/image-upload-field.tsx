@@ -13,12 +13,17 @@ import {ShimmerNativeImage} from "@/components/ui/shimmer-image";
 import {cn} from "@/lib/cn";
 import {
     allowsSvgForCategory,
+    DIRECT_UPLOAD_MAX_BYTES,
     getAllowedMimeTypesForCategory,
-    MAX_MEDIA_FILE_BYTES,
+    MAX_RASTER_UPLOAD_BYTES,
     SVG_MIME_TYPE,
     type MediaCategory,
 } from "@/lib/media/categories";
-import {cleanupUnusedUploads} from "@/lib/media/client";
+import {
+    cleanupStagedUploads,
+    cleanupUnusedUploads,
+    uploadFileToStagedStorage,
+} from "@/lib/media/client";
 import type {ExtractedPhotoMetadata} from "@/lib/media/types";
 import type {PendingUploadTracker} from "@/lib/media/use-pending-uploads";
 
@@ -63,13 +68,18 @@ interface UploadResponsePayload {
     error?: string;
 }
 
-async function parseUploadResponse(
-    response: Response,
-): Promise<UploadResponsePayload> {
+interface PresignResponsePayload {
+    ok?: boolean;
+    path?: string;
+    token?: string;
+    error?: string;
+}
+
+async function parseJsonResponse<T>(response: Response): Promise<Partial<T>> {
     const contentType = response.headers.get("content-type") ?? "";
     if (contentType.includes("application/json")) {
         try {
-            return (await response.json()) as UploadResponsePayload;
+            return (await response.json()) as Partial<T>;
         } catch {
             return {};
         }
@@ -112,7 +122,7 @@ export function ImageUploadField({
                                      helperText,
                                      error,
                                      required = false,
-                                     maxSizeBytes = MAX_MEDIA_FILE_BYTES,
+                                     maxSizeBytes = MAX_RASTER_UPLOAD_BYTES,
                                      aspectClassName = "h-28 w-28",
                                      previewObjectFit = "cover",
                                      allowRemove = true,
@@ -125,7 +135,10 @@ export function ImageUploadField({
     const latestValueRef = useRef<string | null>(value);
     const [localError, setLocalError] = useState<string | null>(null);
     const [fileSummary, setFileSummary] = useState<string | null>(null);
-    const [isUploading, setIsUploading] = useState(false);
+    const [uploadPhase, setUploadPhase] = useState<
+        "idle" | "uploading" | "processing"
+    >("idle");
+    const isUploading = uploadPhase !== "idle";
 
     useEffect(() => {
         latestValueRef.current = value;
@@ -146,8 +159,8 @@ export function ImageUploadField({
     const resolvedHelperText =
         helperText ??
         (allowSvg
-            ? "PNG, JPG, WebP, AVIF, or SVG up to 10 MB. Raster images are converted to WebP before upload."
-            : "PNG, JPG, WebP, or AVIF up to 10 MB. Converted to WebP before upload.");
+            ? "PNG, JPG, WebP, AVIF (up to 20 MB), or SVG (up to 3.5 MB). Raster images are optimized to WebP."
+            : "PNG, JPG, WebP, or AVIF up to 20 MB. Optimized to WebP before saving.");
     const acceptAttribute = allowSvg
         ? "image/png,image/jpeg,image/webp,image/avif,image/svg+xml,.svg"
         : "image/png,image/jpeg,image/webp,image/avif";
@@ -176,9 +189,13 @@ export function ImageUploadField({
             return;
         }
 
-        if (file.size > maxSizeBytes) {
+        const effectiveMaxBytes = isSvgByName
+            ? Math.min(maxSizeBytes, DIRECT_UPLOAD_MAX_BYTES)
+            : maxSizeBytes;
+
+        if (file.size > effectiveMaxBytes) {
             setLocalError(
-                `File exceeds the ${formatFileSize(maxSizeBytes)} size limit.`,
+                `File exceeds the ${formatFileSize(effectiveMaxBytes)} size limit.`,
             );
             event.target.value = "";
             return;
@@ -194,20 +211,116 @@ export function ImageUploadField({
         }
 
         const sessionId = ++uploadSessionRef.current;
-        setIsUploading(true);
+        const useStagedUpload =
+            !isSvgByName && file.size > DIRECT_UPLOAD_MAX_BYTES;
+        setUploadPhase(useStagedUpload ? "uploading" : "processing");
         setFileSummary(null);
 
+        let uploadedStagedPath: string | null = null;
+
         try {
-            const formData = new FormData();
-            formData.append("file", file);
-            formData.append("category", uploadCategory);
+            let response: Response;
 
-            const response = await fetch("/api/admin/upload", {
-                method: "POST",
-                body: formData,
-            });
+            if (useStagedUpload) {
+                const presignResponse = await fetch(
+                    "/api/admin/upload/presign",
+                    {
+                        method: "POST",
+                        headers: {"Content-Type": "application/json"},
+                        body: JSON.stringify({
+                            category: uploadCategory,
+                            mimeType: file.type,
+                            size: file.size,
+                        }),
+                    },
+                );
 
-            const payload = await parseUploadResponse(response);
+                const presignPayload =
+                    await parseJsonResponse<PresignResponsePayload>(
+                        presignResponse,
+                    );
+
+                if (
+                    !isMountedRef.current ||
+                    sessionId !== uploadSessionRef.current
+                ) {
+                    return;
+                }
+
+                // Graceful local preview fallback only when Supabase env vars are not configured yet
+                if (presignResponse.status === 503) {
+                    const objectUrl = URL.createObjectURL(file);
+                    setFileSummary(
+                        `${file.name} (${formatFileSize(file.size)})`,
+                    );
+                    onChange(objectUrl, file);
+                    return;
+                }
+
+                if (
+                    !presignResponse.ok ||
+                    !presignPayload.ok ||
+                    !presignPayload.path ||
+                    !presignPayload.token
+                ) {
+                    setLocalError(
+                        getUploadHttpErrorMessage(
+                            presignResponse.status,
+                            presignPayload.error,
+                        ),
+                    );
+                    return;
+                }
+
+                await uploadFileToStagedStorage(
+                    presignPayload.path,
+                    presignPayload.token,
+                    file,
+                );
+                uploadedStagedPath = presignPayload.path;
+
+                if (
+                    !isMountedRef.current ||
+                    sessionId !== uploadSessionRef.current
+                ) {
+                    void cleanupStagedUploads([uploadedStagedPath], {
+                        useBeacon: !isMountedRef.current,
+                    });
+                    uploadedStagedPath = null;
+                    return;
+                }
+
+                setUploadPhase("processing");
+
+                response = await fetch("/api/admin/upload", {
+                    method: "POST",
+                    headers: {"Content-Type": "application/json"},
+                    body: JSON.stringify({
+                        category: uploadCategory,
+                        stagedPath: uploadedStagedPath,
+                    }),
+                });
+                // Server deletes the staged object in its finally block when reached;
+                // only clear our client cleanup tracker if the route itself responded.
+                if (response.status < 500) {
+                    uploadedStagedPath = null;
+                } else {
+                    void cleanupStagedUploads([uploadedStagedPath]);
+                    uploadedStagedPath = null;
+                }
+            } else {
+                const formData = new FormData();
+                formData.append("file", file);
+                formData.append("category", uploadCategory);
+
+                response = await fetch("/api/admin/upload", {
+                    method: "POST",
+                    body: formData,
+                });
+            }
+
+            const payload =
+                await parseJsonResponse<UploadResponsePayload>(response);
 
             // If the dialog was closed/cancelled or superseded while uploading, clean up immediately.
             if (!isMountedRef.current || sessionId !== uploadSessionRef.current) {
@@ -255,13 +368,23 @@ export function ImageUploadField({
                 height: payload.height ?? 900,
                 ...(payload.exif ? {exif: payload.exif} : {}),
             });
-        } catch {
+        } catch (err) {
+            if (uploadedStagedPath) {
+                void cleanupStagedUploads([uploadedStagedPath]);
+                uploadedStagedPath = null;
+            }
             if (isMountedRef.current && sessionId === uploadSessionRef.current) {
-                setLocalError("Network error while uploading image. Please try again.");
+                const message =
+                    err instanceof Error &&
+                    !(err instanceof TypeError) &&
+                    err.message
+                        ? err.message
+                        : "Network error while uploading image. Please try again.";
+                setLocalError(message);
             }
         } finally {
             if (isMountedRef.current && sessionId === uploadSessionRef.current) {
-                setIsUploading(false);
+                setUploadPhase("idle");
             }
         }
     }
@@ -355,7 +478,11 @@ export function ImageUploadField({
                                         aria-hidden="true"
                                         className="animate-spin"
                                     />
-                                    <span>Compressing &amp; uploading...</span>
+                                    <span>
+                                        {uploadPhase === "uploading"
+                                            ? "Uploading image..."
+                                            : "Compressing & optimizing..."}
+                                    </span>
                                 </>
                             ) : (
                                 <>

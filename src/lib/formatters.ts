@@ -108,6 +108,16 @@ function normalizeCaptureDateSortKey(captureDate: string | null): string | null 
     return null;
 }
 
+function normalizeCaptureTimeSortKey(
+    captureTime: string | null | undefined,
+): string | null {
+    const trimmed = captureTime?.trim();
+    if (!trimmed) return null;
+    const match = /^([01]\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?$/.exec(trimmed);
+    if (!match) return null;
+    return `${match[1]}:${match[2]}:${match[3] ?? "00"}`;
+}
+
 function comparePhotosByCaptureDate(
     a: Photo,
     b: Photo,
@@ -129,7 +139,20 @@ function comparePhotosByCaptureDate(
     // If normalized dates match (e.g. "2024-01-01" vs "2024"), keep exact/more specific dates first in desc.
     const lenA = a.captureDate?.trim().length ?? 0;
     const lenB = b.captureDate?.trim().length ?? 0;
-    return direction === "asc" ? lenA - lenB : lenB - lenA;
+    if (lenA !== lenB) {
+        return direction === "asc" ? lenA - lenB : lenB - lenA;
+    }
+
+    // For same-day photographs with EXIF capture time, break ties chronologically by HH:MM:SS.
+    const timeA = normalizeCaptureTimeSortKey(a.captureTime);
+    const timeB = normalizeCaptureTimeSortKey(b.captureTime);
+    if (timeA === null && timeB === null) return 0;
+    if (timeA === null) return 1;
+    if (timeB === null) return -1;
+
+    return direction === "asc"
+        ? timeA.localeCompare(timeB)
+        : timeB.localeCompare(timeA);
 }
 
 /**

@@ -109,6 +109,7 @@ export interface Photo {
     description: string | null;
     location: string | null;
     captureDate: string | null; // "YYYY", "YYYY-MM", or "YYYY-MM-DD"
+    captureTime: string | null; // "HH:MM:SS" (EXIF wall-clock time, used for sorting only)
     camera: string | null;
     lens: string | null;
     focalLength: string | null;

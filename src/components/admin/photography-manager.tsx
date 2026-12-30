@@ -44,7 +44,7 @@ import {
 } from "@/lib/photography-sort-store";
 import {
     PHOTO_METADATA_FIELDS,
-    type ExtractedPhotoMetadata,
+    type EditablePhotoMetadataField,
 } from "@/lib/media/types";
 import {usePendingUploads} from "@/lib/media/use-pending-uploads";
 import type {Photo} from "@/types/portfolio";
@@ -57,6 +57,7 @@ interface PhotoFormState {
     description: string;
     location: string;
     captureDate: string;
+    captureTime: string | null;
     camera: string;
     lens: string;
     focalLength: string;
@@ -80,6 +81,7 @@ const EMPTY_FORM: PhotoFormState = {
     description: "",
     location: "",
     captureDate: "",
+    captureTime: null,
     camera: "",
     lens: "",
     focalLength: "",
@@ -109,7 +111,7 @@ export function PhotographyManager({
     const [isDeleting, setIsDeleting] = useState(false);
     const [autoFillNotice, setAutoFillNotice] = useState<string | null>(null);
     const latestFormRef = useRef<PhotoFormState>(form);
-    const autoFilledFieldsRef = useRef<Set<keyof ExtractedPhotoMetadata>>(
+    const autoFilledFieldsRef = useRef<Set<EditablePhotoMetadataField>>(
         new Set(),
     );
     const pendingPhoto = usePendingUploads();
@@ -154,6 +156,7 @@ export function PhotographyManager({
             description: photo.description ?? "",
             location: photo.location ?? "",
             captureDate: photo.captureDate ?? "",
+            captureTime: photo.captureTime ?? null,
             camera: photo.camera ?? "",
             lens: photo.lens ?? "",
             focalLength: photo.focalLength ?? "",
@@ -169,11 +172,15 @@ export function PhotographyManager({
     }
 
     function updateMetadataField(
-        field: keyof ExtractedPhotoMetadata,
+        field: EditablePhotoMetadataField,
         value: string,
     ) {
         autoFilledFieldsRef.current.delete(field);
-        setForm((prev) => ({...prev, [field]: value}));
+        setForm((prev) => ({
+            ...prev,
+            [field]: value,
+            ...(field === "captureDate" ? {captureTime: null} : {}),
+        }));
         if (field === "captureDate") {
             setErrors((prev) => ({...prev, captureDate: undefined}));
         }
@@ -185,6 +192,7 @@ export function PhotographyManager({
         const patch: Partial<PhotoFormState> = {
             width: meta.width,
             height: meta.height,
+            captureTime: null,
         };
         let filledCount = 0;
 
@@ -202,6 +210,17 @@ export function PhotographyManager({
                     patch[field] = "";
                     autoFilledFieldsRef.current.delete(field);
                 }
+            }
+
+            const effectiveCaptureDate = (
+                patch.captureDate ?? current.captureDate
+            ).trim();
+            if (
+                exif.captureDate &&
+                exif.captureTime &&
+                effectiveCaptureDate === exif.captureDate
+            ) {
+                patch.captureTime = exif.captureTime;
             }
         }
 
@@ -240,6 +259,7 @@ export function PhotographyManager({
                 description: form.description.trim() || null,
                 location: form.location.trim() || null,
                 captureDate: form.captureDate || null,
+                captureTime: form.captureTime,
                 camera: form.camera.trim() || null,
                 lens: form.lens.trim() || null,
                 focalLength: form.focalLength.trim() || null,
